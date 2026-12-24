@@ -24,7 +24,7 @@ using namespace omnipay;
 #define TEST_ASSERT(cond, msg) \
     do { \
         if (!(cond)) { \
-            std::cerr << "[FAIL] Line " << __LINE__ << ": " << msg << std::endl; \
+            std::cerr << "[FAIL] Line " << __LINE__ << ": " << (msg) << std::endl; \
             std::exit(1); \
         } \
     } while (0)
@@ -62,7 +62,7 @@ void testMoney() {
     TEST_ASSERT(Money::fromDouble(0.124).cents() == 12, "Less than half a cent must round down");
 
     for (double bad : {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 1e17, -1e17}) {
-        TEST_ASSERT(throwsInvalidArgument([bad]() { Money::fromDouble(bad); }), "Must reject " << bad);
+        TEST_ASSERT(throwsInvalidArgument([bad]() { Money::fromDouble(bad); }), "Must reject " + std::to_string(bad));
     }
 
     // Percentages: 1.5% of 1.00 is exactly 1.5 cents, 0.05% of 10.00 is exactly half a cent
@@ -82,7 +82,7 @@ void testMoney() {
     TEST_ASSERT(usd("-0.05").cents() == -5, "-0.05");
     for (const char* bad : {"", ".", "-", "abc", "1.234", "1.2.3", "1,000.00", "1e3", " 5", "5 ", "+5", "nan",
                             "99999999999999999999"}) {
-        TEST_ASSERT(throwsInvalidArgument([bad]() { Money::parse(bad); }), "Must reject \"" << bad << "\"");
+        TEST_ASSERT(throwsInvalidArgument([bad]() { Money::parse(bad); }), "Must reject text: " + std::string(bad));
     }
     TEST_ASSERT(Money::fromCents(4999).toString() == "49.99", "49.99 as text");
     TEST_ASSERT(Money::fromCents(5).toString() == "0.05", "0.05 as text");
@@ -106,7 +106,7 @@ void testMoneyInPayments() {
     DebitCardPayment debit("4111111111111111", "John Smith", 8, 2029, "PIN_TOKEN_999",
                            DebitAccountType::CHECKING, usd("20.00"), usd("500.00"));
     for (const char* amount : {"7.30", "7.41", "5.29"}) {
-        TEST_ASSERT(debit.authorize(usd(amount), "USD", lowRisk).success, "Payment of " << amount << " must be approved");
+        TEST_ASSERT(debit.authorize(usd(amount), "USD", lowRisk).success, "Must approve " + std::string(amount));
     }
     TEST_ASSERT(debit.getAvailableBalance() == Money(), "Balance must be exactly zero");
     TEST_ASSERT(debit.authorize(usd("0.01"), "USD", lowRisk).responseCode == "51", "One more cent must be refused");

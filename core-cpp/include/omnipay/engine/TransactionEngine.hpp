@@ -71,7 +71,7 @@ public:
 
     // Observer Registry (Observer Pattern)
     void registerObserver(std::shared_ptr<ITransactionObserver> observer);
-    void unregisterObserver(std::shared_ptr<ITransactionObserver> observer);
+    void unregisterObserver(const std::shared_ptr<ITransactionObserver>& observer);
     void clearObservers();
 
     // Built-in observer accessors

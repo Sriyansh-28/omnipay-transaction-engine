@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Checks a benchmark report and turns it into the results table in README.md.
+"""Runs the benchmark program and turns its report into the results table in README.md.
 
-First run the benchmark program, which writes benchmark_report.csv. Then:
+  run_benchmarks.py --measure PROGRAM  run the benchmark, write the report and print the table
+  run_benchmarks.py                    check the report and print the table
+  run_benchmarks.py --update-readme    also put the table into README.md
+  run_benchmarks.py --check-readme     fail if README.md and the report differ
 
-  python scripts/run_benchmarks.py                  check the report and print the table
-  python scripts/run_benchmarks.py --update-readme  also put the table into README.md
-  python scripts/run_benchmarks.py --check-readme   fail if README.md and the report differ
+"cmake --build build --config Release --target benchmark" does the first one for you.
 """
 
 import argparse
 import csv
+import subprocess
 import sys
+import time
 from pathlib import Path
 from statistics import median
 
@@ -18,13 +21,47 @@ ROOT = Path(__file__).resolve().parent.parent
 START = "<!-- benchmark:start (written by scripts/run_benchmarks.py, do not edit by hand) -->"
 END = "<!-- benchmark:end -->"
 
-MACHINE_FIELDS = ("Generated (UTC)", "CPU", "Logical cores", "RAM (GB)", "System", "Compiler", "Build")
+# The names the benchmark program prints
+MACHINE_FIELDS = ("CPU", "Logical cores", "RAM (GB)", "System", "Compiler", "Build", "Payments per batch")
+RUN_FIELDS = (
+    "Workers", "Run", "Payments", "Approved", "Seconds", "Payments per second",
+    "p50 (us)", "p95 (us)", "p99 (us)", "Slowest (us)", "Peak memory (MB)",
+)  # fmt: skip
+
+WORKER_COUNTS = (1, 2, 4, 8, 16)
 MIN_RUNS = 5
 MIN_SECONDS_TO_PUBLISH = 1.0
 
 
 class ReportError(Exception):
     """The report is missing something, or must not be published."""
+
+
+def measure(program, report, runs, seconds, batch):
+    """Run the benchmark program many times and write every result to the report."""
+    rows = []
+    for run in range(1, runs + 1):
+        # One run of every worker count, then the next round. If the machine slows down for a
+        # while, that affects every row of the table and not just the last one.
+        for workers in WORKER_COUNTS:
+            command = [str(program), "--workers", str(workers), "--seconds", str(seconds), "--batch", str(batch)]
+            try:
+                output = subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True).stdout
+            except (OSError, subprocess.CalledProcessError) as error:
+                raise ReportError(f"the benchmark program failed: {error}") from error
+            row = {"Run": run, **dict(csv.reader(output.splitlines()))}
+            rows.append(row)
+            print(f"Run {run} of {runs}, workers {workers}: {row['Payments per second']} per second", flush=True)
+
+    with open(report, "w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file, lineterminator="\n")
+        writer.writerow(["OmniPay benchmark report"])
+        writer.writerow(["Generated (UTC)", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())])
+        writer.writerows([field, rows[0][field]] for field in MACHINE_FIELDS)
+        writer.writerow([])
+        writer.writerow(RUN_FIELDS)
+        writer.writerows([row[field] for field in RUN_FIELDS] for row in rows)
+    print()
 
 
 def load(path):
@@ -45,7 +82,7 @@ def load(path):
 
 def group_by_workers(machine, rows):
     """Check the report and return {workers: [row, ...]} in the order of the file."""
-    missing = [field for field in MACHINE_FIELDS if not machine.get(field)]
+    missing = [field for field in ("Generated (UTC)", *MACHINE_FIELDS) if not machine.get(field)]
     if missing:
         raise ReportError("missing machine details: " + ", ".join(missing))
     if not rows:
@@ -74,14 +111,14 @@ def make_table(machine, groups):
         return f"{round(value, -2):,.0f}"
 
     lines = [
-        "| Workers | Payments per second (median) | Slowest to fastest run | p50 | p95 | p99 | p99, best to worst run | Memory |",
+        "| Workers | Payments per second (median) | Slowest to fastest run | p50 | p95 | p99 | p99, all runs | Peak memory |",
         "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for workers, runs in groups.items():
         speeds = column(runs, "Payments per second")
         p99 = column(runs, "p99 (us)")
-        measured = all(row["Memory (MB)"] for row in runs)
-        memory = f"{median(column(runs, 'Memory (MB)')):.0f} MB" if measured else "not measured"
+        measured = all(row["Peak memory (MB)"] for row in runs)
+        memory = f"{median(column(runs, 'Peak memory (MB)')):.0f} MB" if measured else "not measured"
         lines.append(
             f"| {workers} | **{speed(median(speeds))}** | {speed(min(speeds))} to {speed(max(speeds))} "
             f"| {median(column(runs, 'p50 (us)')):g} µs | {median(column(runs, 'p95 (us)')):g} µs "
@@ -122,12 +159,18 @@ def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("report", nargs="?", type=Path, default=ROOT / "benchmark_report.csv")
     parser.add_argument("--readme", type=Path, default=ROOT / "README.md", help=argparse.SUPPRESS)
+    parser.add_argument("--runs", type=int, default=MIN_RUNS, help="with --measure: runs for each number of workers")
+    parser.add_argument("--seconds", type=float, default=2.0, help="with --measure: least time for one run")
+    parser.add_argument("--batch", type=int, default=10000, help="with --measure: payments handed over at a time")
     action = parser.add_mutually_exclusive_group()
+    action.add_argument("--measure", type=Path, metavar="PROGRAM")
     action.add_argument("--update-readme", action="store_true")
     action.add_argument("--check-readme", action="store_true")
     options = parser.parse_args(arguments)
 
     try:
+        if options.measure:
+            measure(options.measure, options.report, options.runs, options.seconds, options.batch)
         machine, rows = load(options.report)
         table = make_table(machine, group_by_workers(machine, rows))
 

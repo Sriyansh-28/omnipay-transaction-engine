@@ -1,14 +1,14 @@
-// Measures how many payments per second the engine handles with different numbers of workers.
+// Measures how many payments per second the engine handles with a given number of workers.
 //
 // Everything stays in memory. Nothing is saved, nothing goes over a network and approvals are
 // simulated. The result says how fast this code runs on one machine, and nothing more.
 //
-// scripts/run_benchmarks.py checks the report and works out the medians.
+// One call does one run. scripts/run_benchmarks.py repeats it, each time in a new process so that
+// one run cannot affect the next, and works out the medians.
 
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
-#include <ctime>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -35,27 +35,19 @@
 using namespace omnipay;
 using Batch = std::vector<std::pair<TransactionContext, std::shared_ptr<IPaymentInstrument>>>;
 
-constexpr size_t kWorkerCounts[] = {1, 2, 4, 8, 16};
-
 struct Options {
-    int runs{5};
+    size_t workers{4};
     double seconds{2.0};
     size_t batch{10000};
-    std::string output{"benchmark_report.csv"};
 };
 
-struct RunResult {
-    size_t workers{0};
-    int run{0};
+struct Result {
     size_t payments{0};
     size_t approved{0};
     double seconds{0.0};
-    // Time inside a worker, in whole microseconds. Waiting in the queue is not included.
-    uint64_t p50{0};
-    uint64_t p95{0};
-    uint64_t p99{0};
-    uint64_t slowest{0};
-    std::optional<double> memoryMb;
+    // Time each payment spent inside a worker, in microseconds, fastest first.
+    // Waiting in the queue is not included.
+    std::vector<uint64_t> latencies;
 };
 
 // Makes ordinary traffic: 10,000 accounts that each pay from one fixed place, about once every
@@ -84,8 +76,10 @@ private:
         ctx.merchantId = "MERCH-ONLINE-001";
         ctx.terminalId = "TERM-MOBILE-99";
         ctx.amount = Money::fromCents(static_cast<int64_t>(500 + random_() % 84501)); // 5.00 to 850.00
-        ctx.location.latitude = 30.0 + static_cast<double>(account % 100) / 10.0;
-        ctx.location.longitude = -120.0 + static_cast<double>(account / 100) / 10.0;
+        const uint64_t row = account / 100;
+        const uint64_t column = account % 100;
+        ctx.location.latitude = 30.0 + static_cast<double>(row) / 10.0;
+        ctx.location.longitude = -120.0 + static_cast<double>(column) / 10.0;
         ctx.timestamp = time_;
 
         std::shared_ptr<IPaymentInstrument> instrument;
@@ -119,19 +113,19 @@ private:
     uint64_t count_{0};
 };
 
-// Memory the whole process uses right now, test data included. Empty if it cannot be measured.
-std::optional<double> processMemoryMb() {
+// The most memory this process has used so far, test data included. Empty if it cannot be measured.
+std::optional<double> peakMemoryMb() {
 #if defined(_WIN32)
     PROCESS_MEMORY_COUNTERS counters{};
     if (GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters))) {
-        return static_cast<double>(counters.WorkingSetSize) / (1024.0 * 1024.0);
+        return static_cast<double>(counters.PeakWorkingSetSize) / (1024.0 * 1024.0);
     }
 #elif defined(__linux__)
-    std::ifstream statm("/proc/self/statm");
-    double totalPages = 0.0;
-    double residentPages = 0.0;
-    if (statm >> totalPages >> residentPages) {
-        return residentPages * static_cast<double>(sysconf(_SC_PAGESIZE)) / (1024.0 * 1024.0);
+    std::ifstream status("/proc/self/status");
+    for (std::string line; std::getline(status, line);) {
+        if (line.rfind("VmHWM:", 0) == 0) {
+            return std::stod(line.substr(6)) / 1024.0; // The kernel reports kB
+        }
     }
 #endif
     return std::nullopt;
@@ -206,29 +200,12 @@ std::string compilerName() {
     return name.str();
 }
 
-std::string currentUtcTime() {
-    const std::time_t now = std::time(nullptr);
-    std::tm utc{};
-#if defined(_WIN32)
-    gmtime_s(&utc, &now);
-#else
-    gmtime_r(&now, &utc);
-#endif
-    std::ostringstream text;
-    text << std::put_time(&utc, "%Y-%m-%dT%H:%M:%SZ");
-    return text.str();
-}
-
-RunResult measure(size_t workers, int run, const Options& options) {
+Result measure(const Options& options) {
     TransactionEngineConfig config;
-    config.workerThreads = workers;
+    config.workerThreads = options.workers;
     TransactionEngine engine(config);
     Workload workload;
-
-    RunResult result;
-    result.workers = workers;
-    result.run = run;
-    std::vector<uint64_t> latencies;
+    Result result;
     double warmupSeconds = 0.0;
 
     while (result.seconds < options.seconds) {
@@ -247,59 +224,50 @@ RunResult measure(size_t workers, int run, const Options& options) {
         result.seconds += elapsed;
         result.payments += finished.size();
         for (const auto& payment : finished) {
-            latencies.push_back(payment.latencyMicros);
+            result.latencies.push_back(payment.latencyMicros);
             if (payment.status == TransactionStatus::AUTHORIZED) {
                 ++result.approved;
             }
         }
     }
 
-    std::sort(latencies.begin(), latencies.end());
-    const auto percentile = [&latencies](size_t percent) {
-        return latencies[(latencies.size() * percent + 99) / 100 - 1];
-    };
-    result.p50 = percentile(50);
-    result.p95 = percentile(95);
-    result.p99 = percentile(99);
-    result.slowest = latencies.back();
-    result.memoryMb = processMemoryMb();
+    std::sort(result.latencies.begin(), result.latencies.end());
     return result;
 }
 
-void writeReport(const Options& options, const std::vector<RunResult>& results) {
-    std::ofstream out(options.output);
-    out << "OmniPay benchmark report\n"
-        << "Generated (UTC)," << currentUtcTime() << '\n'
-        << "CPU,\"" << cpuName() << "\"\n"
-        << "Logical cores," << std::thread::hardware_concurrency() << '\n'
-        << "RAM (GB)," << installedMemoryGb() << '\n'
-        << "System," << systemName() << '\n'
-        << "Compiler," << compilerName() << '\n'
+// Prints one "name,value" line for each fact. run_benchmarks.py uses the names as they are.
+void print(const Options& options, const Result& result) {
+    const auto percentile = [&result](size_t percent) {
+        return result.latencies[(result.latencies.size() * percent + 99) / 100 - 1];
+    };
+
+    std::cout << std::fixed
+              << "CPU,\"" << cpuName() << "\"\n"
+              << "Logical cores," << std::thread::hardware_concurrency() << '\n'
+              << "RAM (GB)," << installedMemoryGb() << '\n'
+              << "System," << systemName() << '\n'
+              << "Compiler," << compilerName() << '\n'
 #if defined(NDEBUG)
-        << "Build,Release\n"
+              << "Build,Release\n"
 #else
-        << "Build,Debug\n"
+              << "Build,Debug\n"
 #endif
-        << "Payments per batch," << options.batch << '\n'
-        << "\nWorkers,Run,Payments,Approved,Seconds,Payments per second,"
-        << "p50 (us),p95 (us),p99 (us),Slowest (us),Memory (MB)\n"
-        << std::fixed;
-
-    for (const auto& r : results) {
-        out << r.workers << ',' << r.run << ',' << r.payments << ',' << r.approved << ','
-            << std::setprecision(4) << r.seconds << ','
-            << std::setprecision(1) << static_cast<double>(r.payments) / r.seconds << ','
-            << r.p50 << ',' << r.p95 << ',' << r.p99 << ',' << r.slowest << ',';
-        if (r.memoryMb) {
-            out << *r.memoryMb;
-        }
-        out << '\n';
+              << "Payments per batch," << options.batch << '\n'
+              << "Workers," << options.workers << '\n'
+              << "Payments," << result.payments << '\n'
+              << "Approved," << result.approved << '\n'
+              << "Seconds," << std::setprecision(4) << result.seconds << '\n'
+              << "Payments per second," << std::setprecision(1)
+              << static_cast<double>(result.payments) / result.seconds << '\n'
+              << "p50 (us)," << percentile(50) << '\n'
+              << "p95 (us)," << percentile(95) << '\n'
+              << "p99 (us)," << percentile(99) << '\n'
+              << "Slowest (us)," << result.latencies.back() << '\n'
+              << "Peak memory (MB),";
+    if (const auto memory = peakMemoryMb()) {
+        std::cout << *memory;
     }
-
-    out.close();
-    if (!out) {
-        throw std::runtime_error("Could not write " + options.output);
-    }
+    std::cout << std::endl;
 }
 
 Options parseOptions(int argc, char** argv) {
@@ -310,20 +278,18 @@ Options parseOptions(int argc, char** argv) {
             throw std::invalid_argument("Missing value for " + name);
         }
         const std::string value = argv[i + 1];
-        if (name == "--runs") {
-            options.runs = std::stoi(value);
+        if (name == "--workers") {
+            options.workers = std::stoul(value);
         } else if (name == "--seconds") {
             options.seconds = std::stod(value);
         } else if (name == "--batch") {
             options.batch = std::stoul(value);
-        } else if (name == "--output") {
-            options.output = value;
         } else {
             throw std::invalid_argument("Unknown option " + name);
         }
     }
-    if (options.runs < 1 || !(options.seconds > 0.0) || options.batch < 1) {
-        throw std::invalid_argument("--runs, --seconds and --batch must be more than zero");
+    if (options.workers < 1 || !(options.seconds > 0.0) || options.batch < 1) {
+        throw std::invalid_argument("--workers, --seconds and --batch must be more than zero");
     }
     return options;
 }
@@ -331,26 +297,11 @@ Options parseOptions(int argc, char** argv) {
 int main(int argc, char** argv) {
     try {
         const Options options = parseOptions(argc, argv);
-        std::vector<RunResult> results;
-
-        // One run of every worker count, then the next round. If the machine slows down for a
-        // while, that hits every row of the table and not just the last one.
-        for (int run = 1; run <= options.runs; ++run) {
-            for (const size_t workers : kWorkerCounts) {
-                results.push_back(measure(workers, run, options));
-                const RunResult& r = results.back();
-                std::cout << "Run " << run << " of " << options.runs << ", workers " << workers << ": "
-                          << static_cast<uint64_t>(static_cast<double>(r.payments) / r.seconds)
-                          << " payments per second, p99 " << r.p99 << " us" << std::endl;
-            }
-        }
-
-        writeReport(options, results);
-        std::cout << "Wrote " << options.output << std::endl;
+        print(options, measure(options));
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "Error: " << error.what() << "\n"
-                  << "Usage: omnipay_benchmarks [--runs N] [--seconds S] [--batch N] [--output FILE]" << std::endl;
+                  << "Usage: omnipay_benchmarks [--workers N] [--seconds S] [--batch N]" << std::endl;
         return 1;
     }
 }

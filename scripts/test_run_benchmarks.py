@@ -2,16 +2,13 @@
 
 import contextlib
 import io
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 import run_benchmarks
 
-HEADER = (
-    "Workers,Run,Payments,Approved,Seconds,Payments per second,"
-    "p50 (us),p95 (us),p99 (us),Slowest (us),Memory (MB)"
-)
 MACHINE = {
     "Generated (UTC)": "2026-01-02T03:04:05Z",
     "CPU": '"Test CPU, 2 GHz"',
@@ -20,13 +17,14 @@ MACHINE = {
     "System": "Linux x64",
     "Compiler": "g++ 13.3",
     "Build": "Release",
+    "Payments per batch": "10000",
 }
 SPEEDS = (50000, 10000, 40000, 20000, 30000)
 
 
 def report(speeds=SPEEDS, seconds=2.0, memory="50.0", **machine):
     details = {**MACHINE, **{key.replace("_", " "): value for key, value in machine.items()}}
-    lines = ["OmniPay benchmark report"] + [f"{key},{value}" for key, value in details.items()] + ["", HEADER]
+    lines = ["OmniPay benchmark report"] + [f"{key},{value}" for key, value in details.items()] + ["", ",".join(run_benchmarks.RUN_FIELDS)]
     for run, speed in enumerate(speeds, start=1):
         lines.append(f"2,{run},1000,990,{seconds},{speed},10,20,{run * 100},9000,{memory}")
     return "\n".join(lines) + "\n"
@@ -66,6 +64,12 @@ class RunBenchmarksTest(unittest.TestCase):
     def test_never_invents_a_memory_figure(self):
         _, output = self.run_script(report(memory=""))
         self.assertIn("| not measured |", output)
+
+    def test_failing_benchmark_program_is_an_error(self):
+        # Python itself does not know --workers, so it stops with an error just like a broken program
+        code, output = self.run_script("", "--measure", sys.executable)
+        self.assertEqual(code, 1)
+        self.assertIn("the benchmark program failed", output)
 
     def test_rejects_fewer_than_five_runs(self):
         code, output = self.run_script(report(speeds=SPEEDS[:4]))
