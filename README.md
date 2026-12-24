@@ -293,7 +293,7 @@ Each rule gives a score from 0 to 100, and rules can be swapped at run time.
 
 - **`ConcurrentQueue<T>`** is a bounded queue that uses a mutex and two condition variables. A full queue makes the sender wait. Shutting it down wakes every waiting thread.
 - **`TransactionProcessorPool`** runs the worker threads, one per logical core unless you choose a number. Each task returns a `std::future`.
-- The risk rules, the audit log and the latency figures each have one lock that all workers share. The [results](#benchmark-results) show what that costs as workers are added.
+- The risk rules, the audit log and the latency figures each have one lock that all workers share, so workers sometimes wait for each other. How much time that costs has not been measured.
 
 ---
 
@@ -311,7 +311,7 @@ Every currency is treated as having two decimals, so currencies such as the yen 
 
 Known gaps, found by reading the code:
 
-- **Android reports every payment as approved.** `OmniPayClient` ignores the engine's answer. The latency it returns is a fixed number, not a measurement.
+- **Android never uses the engine's answer.** `OmniPayClient` ignores it and reports the payment as approved. Without the engine it refuses only cards that fail its own format checks. The latency it returns is a fixed number, not a measurement.
 - **The Android bridge is not connected.** No build file creates the `omnipay_jni` library, and the bridge ignores the payment it receives and always processes the same test card.
 - **iOS does not use the C++ engine.** `OmniPayManager` approves any card that passes its own format checks. Nothing calls `OmniPayBridge.mm`.
 - **The offline queue is never sent.** Syncing empties it and reports success on both platforms.
@@ -329,32 +329,32 @@ The code is in [`android-sdk/`](android-sdk/), [`ios-objc-sdk/`](ios-objc-sdk/) 
 These numbers say how fast this code runs on one machine, and nothing more. Everything stays in memory: nothing is saved, nothing goes over a network and approvals are simulated. A real payment system has to do all of that.
 
 <!-- benchmark:start (written by scripts/run_benchmarks.py, do not edit by hand) -->
-**Linux x64:** AMD EPYC 9V45 96-Core Processor, 4 logical cores, 15.6 GB RAM, g++ 15.2, Release build, 2026-12-24. Each row is 5 runs of at least 2.0 seconds. The risk rules declined 92 of 8,530,000 payments.
+**Linux x64:** Intel(R) Xeon(R) 6975P-C, 4 logical cores, 15.3 GB RAM, g++ 15.2, Release build, 2026-12-24. Each row is 5 runs of at least 2.0 seconds. The risk rules declined 87 of 11,020,000 payments.
 
 | Workers | Payments per second (median) | Slowest to fastest run | p50 | p95 | p99 | p99, all runs | Peak memory |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | **103,000** | 93,700 to 109,300 | 4 µs | 7 µs | 11 µs | 11 to 12 µs | 58 MB |
-| 2 | **156,800** | 152,900 to 160,300 | 6 µs | 15 µs | 23 µs | 22 to 23 µs | 63 MB |
-| 4 | **194,800** | 191,800 to 197,500 | 8 µs | 30 µs | 64 µs | 64 to 65 µs | 63 MB |
-| 8 | **220,400** | 212,800 to 228,400 | 9 µs | 87 µs | 165 µs | 163 to 177 µs | 63 MB |
-| 16 | **166,800** | 159,800 to 171,100 | 7 µs | 153 µs | 298 µs | 281 to 311 µs | 64 MB |
+| 1 | **143,300** | 138,400 to 151,500 | 4 µs | 6 µs | 9 µs | 8 to 10 µs | 64 MB |
+| 2 | **191,700** | 187,100 to 199,500 | 6 µs | 11 µs | 16 µs | 15 to 16 µs | 64 MB |
+| 4 | **255,100** | 243,800 to 259,400 | 8 µs | 19 µs | 38 µs | 36 to 41 µs | 64 MB |
+| 8 | **255,300** | 253,700 to 260,500 | 9 µs | 64 µs | 107 µs | 104 to 108 µs | 64 MB |
+| 16 | **242,000** | 230,800 to 259,300 | 10 µs | 140 µs | 232 µs | 228 to 233 µs | 64 MB |
 
-**Windows x64:** Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz, 4 logical cores, 16.0 GB RAM, MSVC 19.52, Release build, 2026-12-24. Each row is 5 runs of at least 2.0 seconds. The risk rules declined 80 of 4,300,000 payments.
+**Windows x64:** Intel(R) Xeon(R) 6973P-C, 4 logical cores, 16.0 GB RAM, MSVC 19.52, Release build, 2026-12-24. Each row is 5 runs of at least 2.0 seconds. The risk rules declined 88 of 5,190,000 payments.
 
 | Workers | Payments per second (median) | Slowest to fastest run | p50 | p95 | p99 | p99, all runs | Peak memory |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | **41,900** | 41,600 to 42,300 | 12 µs | 18 µs | 24 µs | 23 to 26 µs | 58 MB |
-| 2 | **69,700** | 67,600 to 71,500 | 19 µs | 24 µs | 38 µs | 36 to 40 µs | 60 MB |
-| 4 | **98,100** | 96,400 to 100,800 | 23 µs | 41 µs | 77 µs | 73 to 78 µs | 64 MB |
-| 8 | **103,700** | 101,800 to 105,800 | 23 µs | 28 µs | 55 µs | 52 to 56 µs | 65 MB |
-| 16 | **103,300** | 100,500 to 103,700 | 23 µs | 28 µs | 55 µs | 53 to 57 µs | 64 MB |
+| 1 | **42,200** | 41,800 to 42,800 | 11 µs | 14 µs | 22 µs | 20 to 32 µs | 59 MB |
+| 2 | **83,700** | 82,200 to 85,300 | 14 µs | 20 µs | 37 µs | 36 to 41 µs | 61 MB |
+| 4 | **128,900** | 126,400 to 130,000 | 17 µs | 26 µs | 71 µs | 70 to 72 µs | 64 MB |
+| 8 | **131,600** | 126,700 to 132,700 | 17 µs | 26 µs | 56 µs | 53 to 60 µs | 65 MB |
+| 16 | **122,400** | 114,800 to 128,100 | 19 µs | 28 µs | 63 µs | 57 to 76 µs | 65 MB |
 <!-- benchmark:end -->
 
 - Both machines are GitHub Actions runners, but with different processors. The tables do not compare Linux with Windows.
 - One extra thread hands payments to the workers, 10,000 at a time.
 - p50, p95 and p99 are the time a payment spends inside a worker: half, 95% and 99% of the payments were at least that fast. Waiting in the queue is not included.
 - Peak memory is the whole process, test payments included.
-- Each run is a separate process. Expect different numbers when you run it again, above all on a shared machine such as GitHub's.
+- Each run is a separate process. Expect different numbers when you run it again. GitHub hands out different processors, and that alone can change the results a lot.
 
 Every single run is in [`benchmark_reports/`](benchmark_reports/). CI fails if these tables and those files do not match.
 

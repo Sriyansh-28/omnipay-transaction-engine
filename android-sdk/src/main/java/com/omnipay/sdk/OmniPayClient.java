@@ -18,7 +18,7 @@ import java.util.concurrent.Executors;
 /**
  * OmniPay Mobile SDK Client.
  * Entry point for card tokenization, payments and the offline queue.
- * Untested, and it reports every payment as approved. See the known gaps in the README.
+ * Untested, and it ignores the engine's answer. See the known gaps in the README.
  */
 public final class OmniPayClient {
     private static volatile OmniPayClient sInstance;
