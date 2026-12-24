@@ -1,6 +1,7 @@
 #include "omnipay/risk/GeoAnomalyStrategy.hpp"
 #include <cmath>
 #include <chrono>
+#include <utility>
 
 namespace omnipay {
 
@@ -13,7 +14,7 @@ static double toRadians(double deg) {
 }
 
 GeoAnomalyStrategy::GeoAnomalyStrategy(GeoConfig config)
-    : config_(config) {}
+    : config_(std::move(config)) {}
 
 double GeoAnomalyStrategy::calculateHaversineDistanceKm(double lat1, double lon1, double lat2, double lon2) {
     constexpr double earthRadiusKm = 6371.0;

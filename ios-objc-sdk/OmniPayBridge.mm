@@ -27,7 +27,7 @@
     omnipay::TransactionContext ctx;
     ctx.transactionId = std::string([request.transactionId UTF8String]);
     ctx.accountId = std::string([request.customerId UTF8String]);
-    ctx.amount = request.amount;
+    ctx.amount = omnipay::Money::fromDouble(request.amount);
     ctx.currency = std::string([request.currency UTF8String]);
     ctx.location = {37.7749, -122.4194, "US", "San Francisco"};
 

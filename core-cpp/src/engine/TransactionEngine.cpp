@@ -1,6 +1,7 @@
 #include "omnipay/engine/TransactionEngine.hpp"
 #include <algorithm>
 #include <chrono>
+#include <utility>
 
 namespace omnipay {
 
@@ -53,7 +54,7 @@ size_t TransactionEngine::getPendingQueueSize() const {
 }
 
 void TransactionEngine::setRiskStrategy(std::shared_ptr<IRiskScoringStrategy> strategy) {
-    riskStrategy_ = strategy;
+    riskStrategy_ = std::move(strategy);
 }
 
 std::shared_ptr<IRiskScoringStrategy> TransactionEngine::getRiskStrategy() const {
@@ -63,10 +64,10 @@ std::shared_ptr<IRiskScoringStrategy> TransactionEngine::getRiskStrategy() const
 void TransactionEngine::registerObserver(std::shared_ptr<ITransactionObserver> observer) {
     if (!observer) return;
     std::lock_guard<std::mutex> lock(observerMutex_);
-    observers_.push_back(observer);
+    observers_.push_back(std::move(observer));
 }
 
-void TransactionEngine::unregisterObserver(std::shared_ptr<ITransactionObserver> observer) {
+void TransactionEngine::unregisterObserver(const std::shared_ptr<ITransactionObserver>& observer) {
     std::lock_guard<std::mutex> lock(observerMutex_);
     observers_.erase(
         std::remove(observers_.begin(), observers_.end(), observer),

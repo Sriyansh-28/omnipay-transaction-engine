@@ -7,6 +7,13 @@
 
 namespace omnipay {
 
+// Outside the class for the same reason as VelocityWindowConfig.
+struct RiskThresholds {
+    double approveBelow{30.0};
+    double challengeBelow{70.0};
+    double manualReviewBelow{85.0};
+};
+
 /**
  * @brief Composite Strategy Pattern for multi-tier risk scoring.
  * Aggregates pluggable algorithms with dynamic weights and fast-fail circuit breaking.
@@ -19,11 +26,7 @@ public:
         bool fastFailOnFraud{true};
     };
 
-    struct Thresholds {
-        double approveBelow{30.0};
-        double challengeBelow{70.0};
-        double manualReviewBelow{85.0};
-    };
+    using Thresholds = RiskThresholds;
 
     explicit CompositeRiskStrategy(Thresholds thresholds = Thresholds{});
 

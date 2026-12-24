@@ -28,7 +28,7 @@ extern "C" {
 
 JNIEXPORT jstring JNICALL
 Java_com_omnipay_sdk_OmniPayClient_nativeGetCoreVersion(JNIEnv* env, jobject /* this */) {
-    const char* version = "OmniPay-Core-C++17-v2.4.0-Enterprise";
+    const char* version = "OmniPay-Core-C++17-v2.4.0";
 #ifdef __ANDROID__
     return env->NewStringUTF(version);
 #else
@@ -50,7 +50,7 @@ Java_com_omnipay_sdk_OmniPayClient_nativeAuthorizeTransaction(
     omnipay::TransactionContext ctx;
     ctx.transactionId = "TX-MOB-NATIVE-8901";
     ctx.accountId = "ACC-MOB-4111";
-    ctx.amount = 49.99;
+    ctx.amount = omnipay::Money::fromCents(4999);
     ctx.currency = "USD";
     ctx.location = {37.7749, -122.4194, "US", "San Francisco"};
 
@@ -83,7 +83,7 @@ Java_com_omnipay_sdk_OmniPayClient_nativeEvaluateRisk(
     omnipay::TransactionContext ctx;
     ctx.transactionId = "TX-RISK-CHECK";
     ctx.accountId = "ACC-USER-1";
-    ctx.amount = 100.0;
+    ctx.amount = omnipay::Money::fromCents(10000);
 
     auto eval = velocity.evaluate(ctx);
 

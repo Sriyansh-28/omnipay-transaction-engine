@@ -23,7 +23,9 @@ struct LatencyStats {
 };
 
 /**
- * @brief Ultra-low latency telemetry observer for real-time SLA and percentile monitoring.
+ * @brief Counts payments and reports how long they took.
+ * The counts cover everything since the last reset. The latency figures cover only the most
+ * recent payments, up to maxSampleRetention of them.
  */
 class LatencyTelemetryObserver : public ITransactionObserver {
 public:
@@ -48,6 +50,7 @@ private:
 
     mutable std::mutex mutex_;
     std::vector<uint64_t> latencySamplesMicros_;
+    size_t oldestSample_{0}; // Only used once the buffer is full
 };
 
 } // namespace omnipay

@@ -28,7 +28,8 @@ inline std::string qrWalletProviderToString(QRWalletProvider provider) {
 
 /**
  * @brief QR Wallet Payment Instrument
- * Compliant with EMVCo QR Code specifications for Consumer/Merchant presented modes.
+ * Checks that the payload and signature are present and that a dynamic code has not expired.
+ * It does not read the payload or verify the signature.
  */
 class QRWalletPayment : public IPaymentInstrument {
 public:
@@ -43,11 +44,11 @@ public:
     std::string getMaskedIdentifier() const override;
     std::string getBrand() const override;
     bool validate() const override;
-    AuthorizationResult authorize(double amount, 
+    AuthorizationResult authorize(Money amount, 
                                   const std::string& currency, 
                                   const RiskEvaluation& risk) override;
-    CaptureResult capture(const std::string& authCode, double amount) override;
-    RefundResult refund(const std::string& transactionId, double amount, const std::string& reason) override;
+    CaptureResult capture(const std::string& authCode, Money amount) override;
+    RefundResult refund(const std::string& transactionId, Money amount, const std::string& reason) override;
 
     std::unique_ptr<IPaymentInstrument> clone() const override;
 

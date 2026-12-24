@@ -42,7 +42,7 @@ bool NFCTokenPayment::validate() const {
     return true;
 }
 
-AuthorizationResult NFCTokenPayment::authorize(double amount, 
+AuthorizationResult NFCTokenPayment::authorize(Money amount, 
                                                const std::string& currency, 
                                                const RiskEvaluation& risk) {
     AuthorizationResult res;
@@ -55,7 +55,7 @@ AuthorizationResult NFCTokenPayment::authorize(double amount,
         return res;
     }
 
-    if (amount <= 0.0) {
+    if (amount.cents() <= 0) {
         res.success = false;
         res.responseCode = "13";
         res.message = "Transaction amount must be positive";
@@ -73,7 +73,7 @@ AuthorizationResult NFCTokenPayment::authorize(double amount,
     }
 
     // NFC Token processing fee (competitive digital wallet interchange)
-    res.fee = (amount * 0.012) + 0.08;
+    res.fee = amount.basisPoints(120) + Money::fromCents(8);
     res.success = true;
     res.responseCode = "00";
 
@@ -86,7 +86,7 @@ AuthorizationResult NFCTokenPayment::authorize(double amount,
     return res;
 }
 
-CaptureResult NFCTokenPayment::capture(const std::string& authCode, double amount) {
+CaptureResult NFCTokenPayment::capture(const std::string& authCode, Money amount) {
     CaptureResult res;
     (void)amount;
     res.success = true;
@@ -96,7 +96,7 @@ CaptureResult NFCTokenPayment::capture(const std::string& authCode, double amoun
     return res;
 }
 
-RefundResult NFCTokenPayment::refund(const std::string& transactionId, double amount, const std::string& reason) {
+RefundResult NFCTokenPayment::refund(const std::string& transactionId, Money amount, const std::string& reason) {
     RefundResult res;
     (void)reason;
     res.success = true;

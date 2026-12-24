@@ -2,8 +2,7 @@
 //  OmniPaySDK.h
 //  OmniPay iOS Mobile SDK
 //
-//  Production-grade Objective-C payment SDK wrapper interfacing with
-//  high-performance C++17 OmniPay transaction engine.
+//  Untested, and it does not use the C++ engine. See the known gaps in the README.
 //
 
 #import <Foundation/Foundation.h>

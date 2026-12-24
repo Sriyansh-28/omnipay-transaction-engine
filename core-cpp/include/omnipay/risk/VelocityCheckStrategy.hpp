@@ -7,18 +7,22 @@
 
 namespace omnipay {
 
+// Defined outside the class because g++ and clang reject a nested struct with default
+// member values when it is also used as a default argument inside that class.
+struct VelocityWindowConfig {
+    uint32_t maxTransactionsPerMinute{5};
+    Money maxVolumePerTenMinutes{Money::fromCents(300000)};
+    uint32_t shortBurstWindowSeconds{60};
+    uint32_t longWindowSeconds{600};
+};
+
 /**
  * @brief Real-time Velocity Check Strategy
  * Detects rapid burst transactions and anomalous card-testing patterns using sliding windows.
  */
 class VelocityCheckStrategy : public IRiskScoringStrategy {
 public:
-    struct WindowConfig {
-        uint32_t maxTransactionsPerMinute{5};
-        double maxVolumePerTenMinutes{3000.0};
-        uint32_t shortBurstWindowSeconds{60};
-        uint32_t longWindowSeconds{600};
-    };
+    using WindowConfig = VelocityWindowConfig;
 
     explicit VelocityCheckStrategy(WindowConfig config = WindowConfig{});
 
@@ -30,7 +34,7 @@ public:
 private:
     struct TxRecord {
         std::chrono::system_clock::time_point timestamp;
-        double amount;
+        Money amount;
     };
 
     WindowConfig config_;

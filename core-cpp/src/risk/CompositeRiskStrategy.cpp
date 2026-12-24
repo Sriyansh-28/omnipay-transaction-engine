@@ -1,6 +1,7 @@
 #include "omnipay/risk/CompositeRiskStrategy.hpp"
-#include <numeric>
+#include <algorithm>
 #include <chrono>
+#include <utility>
 
 namespace omnipay {
 
@@ -11,7 +12,7 @@ void CompositeRiskStrategy::addStrategy(std::shared_ptr<IRiskScoringStrategy> st
                                         double weight, 
                                         bool fastFailOnFraud) {
     std::lock_guard<std::mutex> lock(mutex_);
-    strategies_.push_back({strategy, weight, fastFailOnFraud});
+    strategies_.push_back({std::move(strategy), weight, fastFailOnFraud});
 }
 
 void CompositeRiskStrategy::clearStrategies() {

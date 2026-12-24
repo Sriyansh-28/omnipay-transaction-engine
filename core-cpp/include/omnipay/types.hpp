@@ -1,5 +1,6 @@
 #pragma once
 
+#include "omnipay/money.hpp"
 #include <string>
 #include <vector>
 #include <chrono>
@@ -112,7 +113,7 @@ struct TransactionContext {
     std::string accountId;
     std::string merchantId;
     std::string terminalId;
-    double amount{0.0};
+    Money amount;
     std::string currency{"USD"};
     InstrumentType instrumentType{InstrumentType::CREDIT_CARD};
     GeoLocation location;
@@ -130,7 +131,7 @@ struct TransactionResult {
     TransactionStatus status{TransactionStatus::INITIATED};
     std::string authorizationCode;
     RiskEvaluation riskResult;
-    double authorizedAmount{0.0};
+    Money authorizedAmount;
     std::string currency{"USD"};
     std::string maskedInstrument;
     std::string responseCode{"00"}; // ISO 8583 response: "00" = Approved
@@ -147,7 +148,7 @@ struct AuthorizationResult {
     std::string authCode;
     std::string responseCode{"00"};
     std::string message{"Success"};
-    double fee{0.0};
+    Money fee;
 };
 
 /**
@@ -163,7 +164,7 @@ struct CaptureResult {
 struct RefundResult {
     bool success{false};
     std::string refundId;
-    double amountRefunded{0.0};
+    Money amountRefunded;
     std::string responseCode{"00"};
     std::string message{"Refunded"};
 };

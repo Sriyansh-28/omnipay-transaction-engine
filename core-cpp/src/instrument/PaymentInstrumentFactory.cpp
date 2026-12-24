@@ -22,8 +22,8 @@ std::unique_ptr<IPaymentInstrument> PaymentInstrumentFactory::createDebitCard(
     int expiryYear,
     const std::string& pinBlockToken,
     DebitAccountType accountType,
-    double availableBalance,
-    double dailyLimit) {
+    Money availableBalance,
+    Money dailyLimit) {
     return std::make_unique<DebitCardPayment>(
         cardNumber, cardholderName, expiryMonth, expiryYear, pinBlockToken, accountType, availableBalance, dailyLimit);
 }
@@ -79,8 +79,8 @@ std::unique_ptr<IPaymentInstrument> PaymentInstrumentFactory::createFromParamete
             std::string pin = getParam("pinBlockToken", "PIN_BLOCK_DUMMY");
             DebitAccountType acc = (getParam("accountType") == "SAVINGS") ? 
                                     DebitAccountType::SAVINGS : DebitAccountType::CHECKING;
-            double bal = std::stod(getParam("availableBalance", "5000.0"));
-            double limit = std::stod(getParam("dailyLimit", "2500.0"));
+            Money bal = Money::parse(getParam("availableBalance", "5000.00"));
+            Money limit = Money::parse(getParam("dailyLimit", "2500.00"));
             return createDebitCard(pan, name, expM, expY, pin, acc, bal, limit);
         }
         case InstrumentType::NFC_TOKEN: {

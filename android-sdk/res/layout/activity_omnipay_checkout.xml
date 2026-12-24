@@ -289,7 +289,7 @@
         </androidx.constraintlayout.widget.ConstraintLayout>
     </ScrollView>
 
-    <!-- Bottom Sticky Action Card (Pay Button with WCAG 48dp Touch Target) -->
+    <!-- Bottom Sticky Action Card (Pay Button) -->
     <androidx.cardview.widget.CardView
         android:id="@+id/card_action_container"
         android:layout_width="0dp"

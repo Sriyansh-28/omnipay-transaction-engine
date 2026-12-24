@@ -28,9 +28,9 @@ RiskEvaluation VelocityCheckStrategy::evaluate(const TransactionContext& ctx) {
         }
     }
 
-    // Calculate metrics in short burst window and long window
+    // Calculate metrics in short burst window and long window. The volume includes this transaction.
     uint32_t shortBurstCount = 0;
-    double longWindowVolume = 0.0;
+    Money longWindowVolume = ctx.amount;
 
     for (const auto& item : history) {
         auto ageSec = std::chrono::duration_cast<std::chrono::seconds>(now - item.timestamp).count();
@@ -55,7 +55,7 @@ RiskEvaluation VelocityCheckStrategy::evaluate(const TransactionContext& ctx) {
         eval.evaluationNotes = "Elevated frequency: " + std::to_string(totalBurstCount) + " attempts detected";
     }
 
-    if (longWindowVolume + ctx.amount > config_.maxVolumePerTenMinutes) {
+    if (longWindowVolume > config_.maxVolumePerTenMinutes) {
         eval.score = std::max(eval.score, 78.0);
         if (eval.action != RiskAction::DECLINE_FRAUD) {
             eval.action = RiskAction::MANUAL_REVIEW;
@@ -63,7 +63,7 @@ RiskEvaluation VelocityCheckStrategy::evaluate(const TransactionContext& ctx) {
         eval.ruleTriggers.push_back("RULE_VELOCITY_VOLUME_LIMIT_EXCEEDED");
         eval.evaluationNotes += (eval.evaluationNotes.empty() ? "" : "; ") + 
                                 std::string("Cumulative 10-minute volume exceeds threshold ($") +
-                                std::to_string(longWindowVolume + ctx.amount) + ")";
+                                longWindowVolume.toString() + ")";
     }
 
     // Record this transaction

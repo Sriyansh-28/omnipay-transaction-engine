@@ -12,8 +12,8 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Mobile Hardware/Keystore Security Abstraction.
- * Implements AES-256 GCM authenticated encryption for offline token caching.
+ * Encrypts cached tokens with AES-256-GCM. For demonstration only: the nonce never changes,
+ * which breaks the encryption, and the key does not come from the hardware keystore.
  */
 public final class EncryptedStorage {
     private static final String ALGORITHM = "AES/GCM/NoPadding";
@@ -36,7 +36,7 @@ public final class EncryptedStorage {
     @NonNull
     public String encrypt(@NonNull String plainText) throws Exception {
         byte[] iv = new byte[GCM_IV_LENGTH_BYTES];
-        Arrays.fill(iv, (byte) 0x5A); // Deterministic secure nonce for demonstration
+        Arrays.fill(iv, (byte) 0x5A); // Not secure: a nonce must never be used twice with one key
 
         Cipher cipher = Cipher.getInstance(ALGORITHM);
         GCMParameterSpec spec = new GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv);

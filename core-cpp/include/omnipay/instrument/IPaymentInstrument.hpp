@@ -19,11 +19,11 @@ public:
     virtual std::string getMaskedIdentifier() const = 0;
     virtual std::string getBrand() const = 0;
     virtual bool validate() const = 0;
-    virtual AuthorizationResult authorize(double amount, 
+    virtual AuthorizationResult authorize(Money amount, 
                                           const std::string& currency, 
                                           const RiskEvaluation& risk) = 0;
-    virtual CaptureResult capture(const std::string& authCode, double amount) = 0;
-    virtual RefundResult refund(const std::string& transactionId, double amount, const std::string& reason) = 0;
+    virtual CaptureResult capture(const std::string& authCode, Money amount) = 0;
+    virtual RefundResult refund(const std::string& transactionId, Money amount, const std::string& reason) = 0;
 
     // Polymorphic copy / factory support
     virtual std::unique_ptr<IPaymentInstrument> clone() const = 0;

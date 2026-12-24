@@ -39,8 +39,9 @@ void TransactionProcessorPool::workerRoutine(size_t workerId) {
     while (queue_.pop(task)) {
         try {
             task();
-        } catch (...) {
-            // Protect worker thread from unhandled exceptions
+        } catch (...) { // NOLINT(bugprone-empty-catch)
+            // submit() already hands exceptions to the caller through the future.
+            // This only keeps a worker alive if anything else ever throws.
         }
         tasksCompleted_.fetch_add(1, std::memory_order_relaxed);
     }

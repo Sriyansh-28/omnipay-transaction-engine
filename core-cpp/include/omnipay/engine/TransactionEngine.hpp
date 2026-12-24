@@ -19,8 +19,16 @@
 
 namespace omnipay {
 
+// Outside the class for the same reason as VelocityWindowConfig.
+struct TransactionEngineConfig {
+    size_t workerThreads{0}; // 0 = hardware concurrency
+    size_t queueCapacity{100000};
+    bool enableDefaultObservers{true};
+    bool enableDefaultRiskPipeline{true};
+};
+
 /**
- * @brief Enterprise Payment Processing Engine.
+ * @brief Payment processing engine.
  * Orchestrates Object-Oriented Design Patterns:
  *  - Factory Pattern (Payment Instruments)
  *  - Strategy Pattern (Fraud & Risk Scoring)
@@ -29,12 +37,7 @@ namespace omnipay {
  */
 class TransactionEngine {
 public:
-    struct EngineConfig {
-        size_t workerThreads{0}; // 0 = hardware concurrency
-        size_t queueCapacity{100000};
-        bool enableDefaultObservers{true};
-        bool enableDefaultRiskPipeline{true};
-    };
+    using EngineConfig = TransactionEngineConfig;
 
     explicit TransactionEngine(EngineConfig config = EngineConfig{});
     ~TransactionEngine();
@@ -68,7 +71,7 @@ public:
 
     // Observer Registry (Observer Pattern)
     void registerObserver(std::shared_ptr<ITransactionObserver> observer);
-    void unregisterObserver(std::shared_ptr<ITransactionObserver> observer);
+    void unregisterObserver(const std::shared_ptr<ITransactionObserver>& observer);
     void clearObservers();
 
     // Built-in observer accessors
