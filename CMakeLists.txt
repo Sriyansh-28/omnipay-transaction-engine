@@ -15,7 +15,8 @@ set(REPORT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_benchmarks.py")
 
 # cmake --build build --config Release --target benchmark
 add_custom_target(benchmark
-    COMMAND Python3::Interpreter "${REPORT_SCRIPT}" --measure $<TARGET_FILE:omnipay_benchmarks>
+    COMMAND Python3::Interpreter "${REPORT_SCRIPT}" "${CMAKE_CURRENT_BINARY_DIR}/benchmark_report.csv"
+            --measure $<TARGET_FILE:omnipay_benchmarks>
     DEPENDS omnipay_benchmarks
     USES_TERMINAL)
 
@@ -26,3 +27,6 @@ add_test(NAME benchmark_smoke
 
 add_test(NAME report_script_tests
          COMMAND Python3::Interpreter -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}/scripts")
+
+# Fails when a result in the README was changed by hand.
+add_test(NAME readme_matches_reports COMMAND Python3::Interpreter "${REPORT_SCRIPT}" --check-readme)

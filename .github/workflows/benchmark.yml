@@ -33,11 +33,11 @@ jobs:
       - name: Measure
         run: cmake --build build --config Release --target benchmark
 
-      - name: Check the report and show the table
+      - name: Show the table on the summary page
         shell: bash
-        run: python scripts/run_benchmarks.py | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python scripts/run_benchmarks.py build/benchmark_report.csv | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
         with:
           name: benchmark-report-${{ matrix.os }}
-          path: benchmark_report.csv
+          path: build/benchmark_report.csv

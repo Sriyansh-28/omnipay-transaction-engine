@@ -261,7 +261,7 @@
             return;
         }
 
-        // Invoke high-performance C++ Core Bridge
+        // Simulated: despite its name, this method does not call the C++ engine
         OmniPayPaymentResponse *response = [self invokeCppCoreBridgeWithRequest:request];
 
         dispatch_async(dispatch_get_main_queue(), ^{

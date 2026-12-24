@@ -1,16 +1,16 @@
-#!/usr/bin/env python3
-"""Runs the benchmark program and turns its report into the results table in README.md.
+"""Runs the benchmark program and puts the results into README.md.
 
-  run_benchmarks.py --measure PROGRAM  run the benchmark, write the report and print the table
-  run_benchmarks.py                    check the report and print the table
-  run_benchmarks.py --update-readme    also put the table into README.md
-  run_benchmarks.py --check-readme     fail if README.md and the report differ
+  run_benchmarks.py REPORT --measure PROGRAM  run the benchmark, write REPORT and print its table
+  run_benchmarks.py REPORT                    check REPORT and print its table
+  run_benchmarks.py REPORT --publish          copy REPORT to benchmark_reports/ and update README.md
+  run_benchmarks.py --check-readme            fail if README.md does not match benchmark_reports/
 
 "cmake --build build --config Release --target benchmark" does the first one for you.
 """
 
 import argparse
 import csv
+import shutil
 import subprocess
 import sys
 import time
@@ -100,8 +100,9 @@ def group_by_workers(machine, rows):
     return groups
 
 
-def make_table(machine, groups):
-    """Return the results as Markdown."""
+def make_table(machine, rows):
+    """Check a report and return it as Markdown: one line about the machine, then the results."""
+    groups = group_by_workers(machine, rows)
 
     def column(runs, name):
         return [float(row[name]) for row in runs]
@@ -110,7 +111,18 @@ def make_table(machine, groups):
         # The runs differ by far more than 100, so more digits would only look precise.
         return f"{round(value, -2):,.0f}"
 
+    payments = sum(int(row["Payments"]) for row in rows)
+    declined = payments - sum(int(row["Approved"]) for row in rows)
+    caption = (
+        f"**{machine['System']}:** {machine['CPU']}, {machine['Logical cores']} logical cores, "
+        f"{machine['RAM (GB)']} GB RAM, {machine['Compiler']}, {machine['Build']} build, "
+        f"{machine['Generated (UTC)'][:10]}. Each row is {min(len(runs) for runs in groups.values())} runs of at least "
+        f"{min(float(row['Seconds']) for row in rows):.1f} seconds. "
+        f"The risk rules declined {declined:,} of {payments:,} payments."
+    )
     lines = [
+        caption,
+        "",
         "| Workers | Payments per second (median) | Slowest to fastest run | p50 | p95 | p99 | p99, all runs | Peak memory |",
         "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
@@ -125,16 +137,7 @@ def make_table(machine, groups):
             f"| {median(p99):g} µs | {min(p99):g} to {max(p99):g} µs | {memory} |"
         )
 
-    all_runs = [row for runs in groups.values() for row in runs]
-    approved = sum(int(row["Approved"]) for row in all_runs) / sum(int(row["Payments"]) for row in all_runs)
-    summary = (
-        f"Measured on {machine['Generated (UTC)'][:10]}: {machine['CPU']}, {machine['Logical cores']} logical cores, "
-        f"{machine['RAM (GB)']} GB RAM, {machine['System']}, {machine['Compiler']}, {machine['Build']} build. "
-        f"Each row is {min(len(runs) for runs in groups.values())} runs of at least "
-        f"{min(float(row['Seconds']) for row in all_runs):.1f} seconds. "
-        f"{approved:.2%} of the payments were approved."
-    )
-    return "\n".join([*lines, "", summary])
+    return "\n".join(lines)
 
 
 def check_publishable(machine, rows):
@@ -146,8 +149,21 @@ def check_publishable(machine, rows):
         raise ReportError(f"a run lasted {shortest:.2f} seconds, the README needs at least {MIN_SECONDS_TO_PUBLISH}")
 
 
-def split_readme(text):
+def published_tables(folder):
+    """Return the tables for every report in the folder, as they should appear in the README."""
+    tables = []
+    for path in sorted(folder.glob("*.csv")):
+        machine, rows = load(path)
+        tables.append(make_table(machine, rows))
+        check_publishable(machine, rows)
+    if not tables:
+        raise ReportError(f"there are no reports in {folder}")
+    return "\n\n".join(tables)
+
+
+def split_readme(readme):
     """Return the README as (before, results, after)."""
+    text = readme.read_text(encoding="utf-8")
     if text.count(START) != 1 or text.count(END) != 1:
         raise ReportError("README.md must contain the two benchmark markers exactly once")
     before, rest = text.split(START)
@@ -155,39 +171,52 @@ def split_readme(text):
     return before, results.strip(), after
 
 
+def publish(report, root):
+    """Copy the report into the repository, replacing the one for the same system, and update the README."""
+    machine, rows = load(report)
+    check_publishable(machine, rows)
+    folder = root / "benchmark_reports"
+    folder.mkdir(exist_ok=True)
+    shutil.copyfile(report, folder / (machine["System"].lower().replace(" ", "-") + ".csv"))
+
+    readme = root / "README.md"
+    before, _, after = split_readme(readme)
+    readme.write_text(f"{before}{START}\n{published_tables(folder)}\n{END}{after}", encoding="utf-8")
+
+
+def check_readme(root):
+    if split_readme(root / "README.md")[1] != published_tables(root / "benchmark_reports"):
+        raise ReportError("the results in README.md do not match the reports in benchmark_reports/")
+
+
 def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("report", nargs="?", type=Path, default=ROOT / "benchmark_report.csv")
-    parser.add_argument("--readme", type=Path, default=ROOT / "README.md", help=argparse.SUPPRESS)
+    parser.add_argument("report", nargs="?", type=Path)
+    parser.add_argument("--root", type=Path, default=ROOT, help=argparse.SUPPRESS)
     parser.add_argument("--runs", type=int, default=MIN_RUNS, help="with --measure: runs for each number of workers")
     parser.add_argument("--seconds", type=float, default=2.0, help="with --measure: least time for one run")
     parser.add_argument("--batch", type=int, default=10000, help="with --measure: payments handed over at a time")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--measure", type=Path, metavar="PROGRAM")
-    action.add_argument("--update-readme", action="store_true")
+    action.add_argument("--publish", action="store_true")
     action.add_argument("--check-readme", action="store_true")
     options = parser.parse_args(arguments)
+    if not options.report and not options.check_readme:
+        parser.error("REPORT is missing")
 
     try:
+        if options.check_readme:
+            check_readme(options.root)
+            print("README.md matches the reports.")
+            return 0
         if options.measure:
             measure(options.measure, options.report, options.runs, options.seconds, options.batch)
-        machine, rows = load(options.report)
-        table = make_table(machine, group_by_workers(machine, rows))
-
-        if options.update_readme or options.check_readme:
-            check_publishable(machine, rows)
-            before, published, after = split_readme(options.readme.read_text(encoding="utf-8"))
-            if options.update_readme:
-                options.readme.write_text(f"{before}{START}\n{table}\n{END}{after}", encoding="utf-8")
-            elif published != table:
-                raise ReportError(
-                    "the results in README.md do not match the report. Run: python scripts/run_benchmarks.py --update-readme"
-                )
+        print(make_table(*load(options.report)))
+        if options.publish:
+            publish(options.report, options.root)
     except ReportError as error:
         print(f"[FAIL] {error}", file=sys.stderr)
         return 1
-
-    print(table)
     return 0
 
 

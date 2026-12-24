@@ -17,9 +17,8 @@ import java.util.concurrent.Executors;
 
 /**
  * OmniPay Mobile SDK Client.
- * Production-grade mobile payment entry point providing asynchronous tokenization,
- * offline queue caching with AES-256 GCM security, network state auto-sync,
- * and high-performance C++ core transaction engine JNI bindings.
+ * Entry point for card tokenization, payments and the offline queue.
+ * Untested, and it reports every payment as approved. See the known gaps in the README.
  */
 public final class OmniPayClient {
     private static volatile OmniPayClient sInstance;

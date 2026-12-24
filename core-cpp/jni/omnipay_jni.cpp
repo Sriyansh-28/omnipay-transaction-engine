@@ -28,7 +28,7 @@ extern "C" {
 
 JNIEXPORT jstring JNICALL
 Java_com_omnipay_sdk_OmniPayClient_nativeGetCoreVersion(JNIEnv* env, jobject /* this */) {
-    const char* version = "OmniPay-Core-C++17-v2.4.0-Enterprise";
+    const char* version = "OmniPay-Core-C++17-v2.4.0";
 #ifdef __ANDROID__
     return env->NewStringUTF(version);
 #else

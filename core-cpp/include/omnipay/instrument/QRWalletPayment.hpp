@@ -28,7 +28,8 @@ inline std::string qrWalletProviderToString(QRWalletProvider provider) {
 
 /**
  * @brief QR Wallet Payment Instrument
- * Compliant with EMVCo QR Code specifications for Consumer/Merchant presented modes.
+ * Checks that the payload and signature are present and that a dynamic code has not expired.
+ * It does not read the payload or verify the signature.
  */
 class QRWalletPayment : public IPaymentInstrument {
 public:

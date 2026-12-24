@@ -89,7 +89,7 @@
     self.cvvField.secureTextEntry = YES;
     [self.contentView addSubview:self.cvvField];
 
-    // Pay Button (WCAG 2.1 AA 48dp+ touch target)
+    // Pay Button
     self.payButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.payButton.frame = CGRectMake(0, 240, self.contentView.bounds.size.width, 54);
     self.payButton.backgroundColor = [UIColor systemBlueColor];

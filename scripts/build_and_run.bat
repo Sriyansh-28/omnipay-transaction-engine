@@ -1,46 +1,18 @@
 @echo off
+rem Builds, tests and measures the C++ engine on Windows. Stops at the first step that fails.
+setlocal
+cd /d "%~dp0.."
 
-echo ==============================================================================
-echo OmniPay Mobile SDK and High-Performance Transaction Engine Runner
-echo ==============================================================================
-
-if exist test_runner.exe goto RUN_EXISTING
-goto DO_BUILD
-
-:RUN_EXISTING
-echo [+] Pre-compiled binaries found.
-echo [+] Running Unit Test Suite...
-test_runner.exe
-echo.
-echo [+] Running 10,000+ Transaction Benchmark Suite...
-benchmarks_runner.exe
-echo.
-echo ==============================================================================
-echo [SUCCESS] OmniPay Tests and Benchmarks Executed Successfully!
-echo Report saved to benchmark_and_qa_report.csv
-echo ==============================================================================
-exit /b 0
-
-:DO_BUILD
-set VCVARS="C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvarsall.bat"
-if not exist %VCVARS% (
-    echo [ERROR] Could not locate Visual Studio vcvarsall.bat.
+rem Visual Studio brings the compiler and CMake. Its installer can tell where it is.
+set "VS="
+for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+if not defined VS (
+    echo Could not find Visual Studio with the C++ tools.
     exit /b 1
 )
+call "%VS%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 
-echo [+] Initializing MSVC x64 build environment...
-call %VCVARS% x64
-
-echo [+] Compiling C++17 Core Engine and Unit Tests...
-cl /std:c++17 /EHsc /O1 /Icore-cpp\include core-cpp\src\instrument\*.cpp core-cpp\src\risk\*.cpp core-cpp\src\observer\*.cpp core-cpp\src\concurrency\*.cpp core-cpp\src\engine\*.cpp core-cpp\tests\test_main.cpp /Fe:test_runner.exe
-test_runner.exe
-
-echo [+] Compiling 10,000+ Production Benchmark Suite...
-cl /std:c++17 /EHsc /O1 /Icore-cpp\include core-cpp\src\instrument\*.cpp core-cpp\src\risk\*.cpp core-cpp\src\observer\*.cpp core-cpp\src\concurrency\*.cpp core-cpp\src\engine\*.cpp core-cpp\benchmarks\benchmark_suite.cpp psapi.lib /Fe:benchmarks_runner.exe
-benchmarks_runner.exe
-
-echo ==============================================================================
-echo [SUCCESS] OmniPay Core Engine Build, Verification and Benchmarks Complete!
-echo Report saved to benchmark_and_qa_report.csv
-echo ==============================================================================
-exit /b 0
+cmake -S . -B build || exit /b 1
+cmake --build build --config Release || exit /b 1
+ctest --test-dir build -C Release --output-on-failure || exit /b 1
+cmake --build build --config Release --target benchmark || exit /b 1

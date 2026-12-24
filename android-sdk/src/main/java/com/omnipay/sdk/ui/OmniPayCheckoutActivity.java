@@ -21,9 +21,8 @@ import com.omnipay.sdk.model.PaymentRequest;
 import com.omnipay.sdk.model.PaymentResponse;
 
 /**
- * Mobile Checkout Activity implementing responsive design,
- * WCAG 2.1 AA accessibility guidelines, dynamic card brand detection,
- * inline error feedback, and offline transaction handling.
+ * Checkout screen with card brand detection, inline errors and an offline notice.
+ * Untested. Accessibility has not been checked.
  */
 public class OmniPayCheckoutActivity extends AppCompatActivity {
 

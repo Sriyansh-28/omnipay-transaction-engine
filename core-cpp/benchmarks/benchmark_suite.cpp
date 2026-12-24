@@ -215,7 +215,7 @@ Result measure(const Options& options) {
         const auto finished = engine.processBatch(batch);
         const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 
-        // The engine is slower until it has seen most accounts, so the first batches do not count.
+        // The first batches still fill the account history and the audit log, so they do not count.
         if (warmupSeconds < options.seconds / 5.0) {
             warmupSeconds += elapsed;
             continue;

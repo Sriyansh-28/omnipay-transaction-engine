@@ -28,7 +28,7 @@ struct TransactionEngineConfig {
 };
 
 /**
- * @brief Enterprise Payment Processing Engine.
+ * @brief Payment processing engine.
  * Orchestrates Object-Oriented Design Patterns:
  *  - Factory Pattern (Payment Instruments)
  *  - Strategy Pattern (Fraud & Risk Scoring)

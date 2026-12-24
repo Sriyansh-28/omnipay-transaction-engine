@@ -23,8 +23,8 @@ struct AuditLogEntry {
 };
 
 /**
- * @brief PCI-DSS and ISO 8583 Compliant Audit Logging Observer.
- * Enforces sensitive data masking and immutable chronological audit trail.
+ * @brief Keeps the latest audit entries in memory, with masked identifiers.
+ * It has not been checked against PCI DSS, ISO 8583 or any other standard.
  */
 class AuditLoggingObserver : public ITransactionObserver {
 public:
