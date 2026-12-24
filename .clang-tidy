@@ -1,0 +1,14 @@
+# Looks for likely bugs, slow code and thread mistakes. Style is left alone.
+# The three checks switched off report things that are deliberate here: parameters of the same type
+# next to each other, std::endl in console programs, and functions that are only unsafe if called
+# from two threads at once.
+Checks: >
+  -*,
+  bugprone-*,
+  concurrency-*,
+  performance-*,
+  -bugprone-easily-swappable-parameters,
+  -concurrency-mt-unsafe,
+  -performance-avoid-endl
+WarningsAsErrors: "*"
+HeaderFilterRegex: "core-cpp/"
