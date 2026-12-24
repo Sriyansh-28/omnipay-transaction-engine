@@ -318,6 +318,33 @@ void testObserverPattern() {
     std::cout << "[PASS] Observer Pattern verified." << std::endl;
 }
 
+void testLatencyPercentilesFollowRecentTraffic() {
+    std::cout << ">>> Running Unit Test: Latency percentiles after the sample buffer is full..." << std::endl;
+
+    LatencyTelemetryObserver telemetry(100);
+    const TransactionContext ctx;
+    TransactionResult result;
+    const auto record = [&](uint64_t micros, int times) {
+        result.latencyMicros = micros;
+        for (int i = 0; i < times; ++i) telemetry.onTransactionCompleted(ctx, result);
+    };
+
+    record(1000, 100); // fills the buffer
+    record(9000, 60);  // replaces the 60 oldest samples
+    auto stats = telemetry.getSnapshot();
+    TEST_ASSERT(stats.p50LatencyMs == 9.0, "p50 must follow the recent, slower payments");
+    TEST_ASSERT(stats.minLatencyMs == 1.0, "The 40 newest of the fast samples must still be there");
+
+    record(9000, 40);  // now every fast sample has been replaced
+    TEST_ASSERT(telemetry.getSnapshot().minLatencyMs == 9.0, "Old samples must be gone");
+
+    telemetry.reset();
+    record(2000, 1);
+    TEST_ASSERT(telemetry.getSnapshot().maxLatencyMs == 2.0, "reset() must forget old samples");
+
+    std::cout << "[PASS] Latency percentiles verified." << std::endl;
+}
+
 void testConcurrencyAndProcessorPool() {
     std::cout << ">>> Running Unit Test: Multithreading & Concurrent Processor Pool..." << std::endl;
 
@@ -357,6 +384,7 @@ int main() {
     testPaymentInstrumentsAndFactory();
     testRiskScoringStrategies();
     testObserverPattern();
+    testLatencyPercentilesFollowRecentTraffic();
     testConcurrencyAndProcessorPool();
 
     std::cout << "\n============================================================" << std::endl;

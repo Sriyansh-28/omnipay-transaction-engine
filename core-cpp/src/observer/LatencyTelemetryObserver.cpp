@@ -32,6 +32,9 @@ void LatencyTelemetryObserver::onTransactionCompleted(const TransactionContext& 
     std::lock_guard<std::mutex> lock(mutex_);
     if (latencySamplesMicros_.size() < maxSampleRetention_) {
         latencySamplesMicros_.push_back(result.latencyMicros);
+    } else if (maxSampleRetention_ > 0) {
+        latencySamplesMicros_[oldestSample_] = result.latencyMicros;
+        oldestSample_ = (oldestSample_ + 1) % maxSampleRetention_;
     }
 }
 
@@ -101,6 +104,7 @@ void LatencyTelemetryObserver::reset() {
 
     std::lock_guard<std::mutex> lock(mutex_);
     latencySamplesMicros_.clear();
+    oldestSample_ = 0;
 }
 
 } // namespace omnipay
