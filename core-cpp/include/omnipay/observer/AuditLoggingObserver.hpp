@@ -15,7 +15,7 @@ struct AuditLogEntry {
     std::string transactionId;
     std::string accountId;
     std::string maskedIdentifier;
-    double amount;
+    Money amount;
     std::string currency;
     std::string statusOrAction;
     std::string details;

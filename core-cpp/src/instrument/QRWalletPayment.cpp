@@ -48,7 +48,7 @@ bool QRWalletPayment::validate() const {
     return true;
 }
 
-AuthorizationResult QRWalletPayment::authorize(double amount, 
+AuthorizationResult QRWalletPayment::authorize(Money amount, 
                                                const std::string& currency, 
                                                const RiskEvaluation& risk) {
     AuthorizationResult res;
@@ -61,7 +61,7 @@ AuthorizationResult QRWalletPayment::authorize(double amount,
         return res;
     }
 
-    if (amount <= 0.0) {
+    if (amount.cents() <= 0) {
         res.success = false;
         res.responseCode = "13";
         res.message = "Transaction amount must be positive";
@@ -76,7 +76,7 @@ AuthorizationResult QRWalletPayment::authorize(double amount,
     }
 
     // QR Wallet fee (standard low-cost wallet rail: 0.8% + $0.05)
-    res.fee = (amount * 0.008) + 0.05;
+    res.fee = amount.basisPoints(80) + Money::fromCents(5);
     res.success = true;
     res.responseCode = "00";
 
@@ -89,7 +89,7 @@ AuthorizationResult QRWalletPayment::authorize(double amount,
     return res;
 }
 
-CaptureResult QRWalletPayment::capture(const std::string& authCode, double amount) {
+CaptureResult QRWalletPayment::capture(const std::string& authCode, Money amount) {
     CaptureResult res;
     (void)amount;
     res.success = true;
@@ -99,7 +99,7 @@ CaptureResult QRWalletPayment::capture(const std::string& authCode, double amoun
     return res;
 }
 
-RefundResult QRWalletPayment::refund(const std::string& transactionId, double amount, const std::string& reason) {
+RefundResult QRWalletPayment::refund(const std::string& transactionId, Money amount, const std::string& reason) {
     RefundResult res;
     (void)reason;
     res.success = true;

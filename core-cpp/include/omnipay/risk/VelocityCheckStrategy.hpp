@@ -11,7 +11,7 @@ namespace omnipay {
 // member values when it is also used as a default argument inside that class.
 struct VelocityWindowConfig {
     uint32_t maxTransactionsPerMinute{5};
-    double maxVolumePerTenMinutes{3000.0};
+    Money maxVolumePerTenMinutes{Money::fromCents(300000)};
     uint32_t shortBurstWindowSeconds{60};
     uint32_t longWindowSeconds{600};
 };
@@ -34,7 +34,7 @@ public:
 private:
     struct TxRecord {
         std::chrono::system_clock::time_point timestamp;
-        double amount;
+        Money amount;
     };
 
     WindowConfig config_;

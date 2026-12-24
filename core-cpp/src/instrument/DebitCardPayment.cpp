@@ -11,8 +11,8 @@ DebitCardPayment::DebitCardPayment(std::string cardNumber,
                                    int expiryYear,
                                    std::string pinBlockToken,
                                    DebitAccountType accountType,
-                                   double availableBalance,
-                                   double dailyLimit)
+                                   Money availableBalance,
+                                   Money dailyLimit)
     : cardNumber_(std::move(cardNumber)),
       cardholderName_(std::move(cardholderName)),
       expiryMonth_(expiryMonth),
@@ -51,7 +51,7 @@ bool DebitCardPayment::validate() const {
     return true;
 }
 
-AuthorizationResult DebitCardPayment::authorize(double amount, 
+AuthorizationResult DebitCardPayment::authorize(Money amount, 
                                                 const std::string& currency, 
                                                 const RiskEvaluation& risk) {
     AuthorizationResult res;
@@ -64,7 +64,7 @@ AuthorizationResult DebitCardPayment::authorize(double amount,
         return res;
     }
 
-    if (amount <= 0.0) {
+    if (amount.cents() <= 0) {
         res.success = false;
         res.responseCode = "13";
         res.message = "Transaction amount must be positive";
@@ -93,7 +93,7 @@ AuthorizationResult DebitCardPayment::authorize(double amount,
     }
 
     // Debit fee: lower interchange than credit (Durbin Amendment compliant: 0.05% + $0.21)
-    res.fee = (amount * 0.0005) + 0.21;
+    res.fee = amount.basisPoints(5) + Money::fromCents(21);
     res.success = true;
     res.responseCode = "00";
 
@@ -108,7 +108,7 @@ AuthorizationResult DebitCardPayment::authorize(double amount,
     return res;
 }
 
-CaptureResult DebitCardPayment::capture(const std::string& authCode, double amount) {
+CaptureResult DebitCardPayment::capture(const std::string& authCode, Money amount) {
     CaptureResult res;
     (void)amount;
     res.success = true;
@@ -118,7 +118,7 @@ CaptureResult DebitCardPayment::capture(const std::string& authCode, double amou
     return res;
 }
 
-RefundResult DebitCardPayment::refund(const std::string& transactionId, double amount, const std::string& reason) {
+RefundResult DebitCardPayment::refund(const std::string& transactionId, Money amount, const std::string& reason) {
     RefundResult res;
     (void)reason;
     availableBalance_ += amount;

@@ -1,10 +1,12 @@
 #include <iostream>
 #include <cassert>
 #include <chrono>
+#include <limits>
 #include <thread>
 #include <vector>
 #include <string>
 
+#include "omnipay/money.hpp"
 #include "omnipay/types.hpp"
 #include "omnipay/instrument/PaymentInstrumentFactory.hpp"
 #include "omnipay/risk/VelocityCheckStrategy.hpp"
@@ -27,6 +29,135 @@ using namespace omnipay;
         } \
     } while (0)
 
+static Money usd(const std::string& text) {
+    return Money::parse(text);
+}
+
+template <typename F>
+static bool throwsInvalidArgument(F action) {
+    try {
+        action();
+    } catch (const std::invalid_argument&) {
+        return true;
+    }
+    return false;
+}
+
+void testMoney() {
+    std::cout << ">>> Running Unit Test: Money (rounding, parsing, limits)..." << std::endl;
+
+    // Prices that lose a cent if the double is truncated instead of rounded
+    TEST_ASSERT(Money::fromDouble(19.99).cents() == 1999, "19.99 must be 1999 cents");
+    TEST_ASSERT(Money::fromDouble(0.29).cents() == 29, "0.29 must be 29 cents");
+    TEST_ASSERT(Money::fromDouble(1.15).cents() == 115, "1.15 must be 115 cents");
+    for (int64_t cents = 0; cents < 1000000; ++cents) {
+        TEST_ASSERT(Money::fromDouble(static_cast<double>(cents) / 100.0).cents() == cents,
+                    "Every price up to 9999.99 must survive the trip through a double");
+    }
+
+    // 0.125 and 0.375 are exact in binary, so these really are half cents
+    TEST_ASSERT(Money::fromDouble(0.125).cents() == 13, "Half a cent must round up");
+    TEST_ASSERT(Money::fromDouble(0.375).cents() == 38, "Half a cent must round up, also from an odd cent");
+    TEST_ASSERT(Money::fromDouble(-0.125).cents() == -13, "Half a cent must round away from zero");
+    TEST_ASSERT(Money::fromDouble(0.124).cents() == 12, "Less than half a cent must round down");
+
+    for (double bad : {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 1e17, -1e17}) {
+        TEST_ASSERT(throwsInvalidArgument([bad]() { Money::fromDouble(bad); }), "Must reject " << bad);
+    }
+
+    // Percentages: 1.5% of 1.00 is exactly 1.5 cents, 0.05% of 10.00 is exactly half a cent
+    TEST_ASSERT(usd("1.00").basisPoints(150).cents() == 2, "1.5 cents must round to 2");
+    TEST_ASSERT(usd("0.33").basisPoints(150).cents() == 0, "0.495 cents must round to 0");
+    TEST_ASSERT(usd("0.34").basisPoints(150).cents() == 1, "0.51 cents must round to 1");
+    TEST_ASSERT(usd("10.00").basisPoints(5).cents() == 1, "0.5 cents must round to 1");
+    TEST_ASSERT(usd("9.99").basisPoints(5).cents() == 0, "0.4995 cents must round to 0");
+    TEST_ASSERT(usd("-1.00").basisPoints(150).cents() == -2, "-1.5 cents must round to -2");
+    TEST_ASSERT(usd("12345.67").basisPoints(10000) == usd("12345.67"), "100% must be the whole amount");
+    TEST_ASSERT(Money::fromCents(INT64_MAX).basisPoints(10000).cents() == INT64_MAX, "100% must not overflow");
+
+    // Text
+    TEST_ASSERT(usd("49.99").cents() == 4999, "49.99");
+    TEST_ASSERT(usd("0.1").cents() == 10, "One decimal means tens of cents");
+    TEST_ASSERT(usd("5000").cents() == 500000, "No decimals means whole dollars");
+    TEST_ASSERT(usd("-0.05").cents() == -5, "-0.05");
+    for (const char* bad : {"", ".", "-", "abc", "1.234", "1.2.3", "1,000.00", "1e3", " 5", "5 ", "+5", "nan",
+                            "99999999999999999999"}) {
+        TEST_ASSERT(throwsInvalidArgument([bad]() { Money::parse(bad); }), "Must reject \"" << bad << "\"");
+    }
+    TEST_ASSERT(Money::fromCents(4999).toString() == "49.99", "49.99 as text");
+    TEST_ASSERT(Money::fromCents(5).toString() == "0.05", "0.05 as text");
+    TEST_ASSERT(Money::fromCents(-5).toString() == "-0.05", "-0.05 as text");
+    TEST_ASSERT(Money::fromCents(INT64_MIN).toString() == "-92233720368547758.08", "Smallest amount as text");
+
+    // A sum that does not fit must stay huge, not wrap round to a negative amount
+    TEST_ASSERT(Money::fromCents(INT64_MAX) + usd("0.01") == Money::fromCents(INT64_MAX), "Sum must stop at the top");
+    TEST_ASSERT(Money::fromCents(INT64_MIN) - usd("0.01") == Money::fromCents(INT64_MIN), "Sum must stop at the bottom");
+    TEST_ASSERT(Money::fromCents(INT64_MIN) + usd("-0.01") == Money::fromCents(INT64_MIN), "Sum must stop at the bottom");
+    TEST_ASSERT(Money::fromCents(INT64_MAX) - usd("-0.01") == Money::fromCents(INT64_MAX), "Sum must stop at the top");
+
+    std::cout << "[PASS] Money verified." << std::endl;
+}
+
+void testMoneyInPayments() {
+    std::cout << ">>> Running Unit Test: Whole cents in balances, limits and fees..." << std::endl;
+    const RiskEvaluation lowRisk;
+
+    // Three payments that use up the balance exactly. With double, the last one was refused.
+    DebitCardPayment debit("4111111111111111", "John Smith", 8, 2029, "PIN_TOKEN_999",
+                           DebitAccountType::CHECKING, usd("20.00"), usd("500.00"));
+    for (const char* amount : {"7.30", "7.41", "5.29"}) {
+        TEST_ASSERT(debit.authorize(usd(amount), "USD", lowRisk).success, "Payment of " << amount << " must be approved");
+    }
+    TEST_ASSERT(debit.getAvailableBalance() == Money(), "Balance must be exactly zero");
+    TEST_ASSERT(debit.authorize(usd("0.01"), "USD", lowRisk).responseCode == "51", "One more cent must be refused");
+
+    // Exactly the ten-minute limit is allowed, one cent more is not
+    VelocityCheckStrategy velocity;
+    TransactionContext ctx;
+    ctx.accountId = "ACC-VOLUME";
+    RiskEvaluation eval;
+    for (const char* amount : {"957.47", "1181.71", "860.82"}) { // 3000.00
+        ctx.amount = usd(amount);
+        ctx.timestamp += std::chrono::seconds(100);
+        eval = velocity.evaluate(ctx);
+    }
+    TEST_ASSERT(eval.ruleTriggers.empty(), "Exactly 3000.00 must not be over the 3000.00 limit");
+    ctx.amount = usd("0.01");
+    ctx.timestamp += std::chrono::seconds(100);
+    eval = velocity.evaluate(ctx);
+    TEST_ASSERT(eval.ruleTriggers.size() == 1, "3000.01 must be over the limit");
+    TEST_ASSERT(eval.evaluationNotes.find("($3000.01)") != std::string::npos, "Notes must show the exact volume");
+
+    // Two amounts whose sum does not fit in 64 bits must still count as over the limit
+    ctx.accountId = "ACC-HUGE";
+    ctx.amount = Money::fromCents(INT64_MAX);
+    velocity.evaluate(ctx);
+    TEST_ASSERT(velocity.evaluate(ctx).ruleTriggers.size() == 1, "A huge volume must be over the limit");
+
+    // Fees: a percentage rounded to the cent, plus a fixed part
+    CreditCardPayment credit("4111111111111111", "Jane Doe", 11, 2028, "456");
+    NFCTokenPayment nfc("4888888888888888", "40010075050", "DUMMY_ARQC_CRYPTOGRAM", 10);
+    QRWalletPayment qr("00020101021226480014com.omnipay.qr", "USER_WALLET_77");
+    DebitCardPayment debitForFee("4111111111111111", "John Smith", 8, 2029, "PIN_TOKEN_999");
+    TEST_ASSERT(credit.authorize(usd("1.00"), "USD", lowRisk).fee == usd("0.12"), "Credit: 1.5 cents + 0.10");
+    TEST_ASSERT(debitForFee.authorize(usd("10.00"), "USD", lowRisk).fee == usd("0.22"), "Debit: 0.5 cents + 0.21");
+    TEST_ASSERT(nfc.authorize(usd("1.25"), "USD", lowRisk).fee == usd("0.10"), "NFC: 1.5 cents + 0.08");
+    TEST_ASSERT(qr.authorize(usd("0.62"), "USD", lowRisk).fee == usd("0.05"), "QR: 0.496 cents + 0.05");
+    TEST_ASSERT(qr.authorize(usd("0.63"), "USD", lowRisk).fee == usd("0.06"), "QR: 0.504 cents + 0.05");
+
+    // The factory reads amounts as text
+    const auto fromText = [](const std::string& balance) {
+        return PaymentInstrumentFactory::createFromParameters(
+            InstrumentType::DEBIT_CARD, {{"cardNumber", "4111111111111111"}, {"availableBalance", balance}});
+    };
+    const auto created = fromText("49.9");
+    TEST_ASSERT(static_cast<DebitCardPayment&>(*created).getAvailableBalance() == usd("49.90"), "49.9 is 49.90");
+    TEST_ASSERT(static_cast<DebitCardPayment&>(*created).getDailyLimit() == usd("2500.00"), "Default daily limit");
+    TEST_ASSERT(throwsInvalidArgument([&fromText]() { fromText("49.999"); }), "A fraction of a cent must be rejected");
+
+    std::cout << "[PASS] Whole cents verified." << std::endl;
+}
+
 void testPaymentInstrumentsAndFactory() {
     std::cout << ">>> Running Unit Test: Factory Pattern & Polymorphic Instruments..." << std::endl;
 
@@ -46,16 +177,16 @@ void testPaymentInstrumentsAndFactory() {
     // 3. Debit Card with Balance & Limit checks
     auto debit = PaymentInstrumentFactory::createDebitCard(
         "4111111111111111", "John Smith", 8, 2029, "PIN_TOKEN_999",
-        DebitAccountType::CHECKING, 1000.0, 500.0);
+        DebitAccountType::CHECKING, usd("1000.00"), usd("500.00"));
     TEST_ASSERT(debit->validate() == true, "Debit card should validate");
     RiskEvaluation lowRisk{5.0, RiskAction::APPROVE, {}, "Normal", 10};
     
     // Auth within limits
-    auto debitAuth1 = debit->authorize(200.0, "USD", lowRisk);
+    auto debitAuth1 = debit->authorize(usd("200.00"), "USD", lowRisk);
     TEST_ASSERT(debitAuth1.success == true, "Debit authorization should succeed under limit");
 
     // Auth exceeding daily limit ($500 limit, requesting $600)
-    auto debitAuth2 = debit->authorize(600.0, "USD", lowRisk);
+    auto debitAuth2 = debit->authorize(usd("600.00"), "USD", lowRisk);
     TEST_ASSERT(debitAuth2.success == false, "Debit authorization should fail when exceeding limit");
     TEST_ASSERT(debitAuth2.responseCode == "61", "Exceeds daily limit response code expected");
 
@@ -65,7 +196,7 @@ void testPaymentInstrumentsAndFactory() {
         NFCPayProvider::APPLE_PAY, true, 60);
     TEST_ASSERT(nfc->validate() == true, "NFC Token should validate");
     TEST_ASSERT(nfc->getBrand() == "APPLE_PAY", "NFC Provider should match Apple Pay");
-    auto nfcAuth = nfc->authorize(50.0, "USD", lowRisk);
+    auto nfcAuth = nfc->authorize(usd("50.00"), "USD", lowRisk);
     TEST_ASSERT(nfcAuth.success == true, "NFC auth should succeed");
 
     // 5. QR Wallet (EMVCo Dynamic)
@@ -74,7 +205,7 @@ void testPaymentInstrumentsAndFactory() {
         "USER_WALLET_77", QRWalletProvider::ALIPAY, true, 300, "SIG_VALID");
     TEST_ASSERT(qr->validate() == true, "QR Wallet should validate");
     TEST_ASSERT(qr->getBrand() == "ALIPAY", "QR Wallet brand should be ALIPAY");
-    auto qrAuth = qr->authorize(15.0, "USD", lowRisk);
+    auto qrAuth = qr->authorize(usd("15.00"), "USD", lowRisk);
     TEST_ASSERT(qrAuth.success == true, "QR authorization should succeed");
 
     std::cout << "[PASS] Payment Instruments & Factory Pattern verified." << std::endl;
@@ -88,7 +219,7 @@ void testRiskScoringStrategies() {
     TransactionContext ctxBase;
     ctxBase.transactionId = "TX-VEL-1";
     ctxBase.accountId = "ACC-VEL-100";
-    ctxBase.amount = 100.0;
+    ctxBase.amount = usd("100.00");
     ctxBase.timestamp = std::chrono::system_clock::now();
 
     // Submit 4 transactions in quick succession (should be allowed / challenge)
@@ -132,7 +263,7 @@ void testRiskScoringStrategies() {
     TransactionContext normalCtx;
     normalCtx.transactionId = "TX-NORM-1";
     normalCtx.accountId = "ACC-NORMAL-99";
-    normalCtx.amount = 25.0;
+    normalCtx.amount = usd("25.00");
     normalCtx.location = {37.7749, -122.4194, "US", "San Francisco"};
     normalCtx.timestamp = std::chrono::system_clock::now();
 
@@ -171,7 +302,7 @@ void testObserverPattern() {
     TransactionContext ctx;
     ctx.transactionId = "TX-OBS-101";
     ctx.accountId = "ACC-OBS-USER";
-    ctx.amount = 75.0;
+    ctx.amount = usd("75.00");
     ctx.location = {37.7749, -122.4194, "US", "SF"};
     ctx.timestamp = std::chrono::system_clock::now();
 
@@ -221,6 +352,8 @@ int main() {
     std::cout << "OmniPay C++17 Core Engine: Comprehensive Unit Test Suite" << std::endl;
     std::cout << "============================================================" << std::endl;
 
+    testMoney();
+    testMoneyInPayments();
     testPaymentInstrumentsAndFactory();
     testRiskScoringStrategies();
     testObserverPattern();

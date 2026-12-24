@@ -56,7 +56,7 @@ bool CreditCardPayment::validate() const {
     return true;
 }
 
-AuthorizationResult CreditCardPayment::authorize(double amount, 
+AuthorizationResult CreditCardPayment::authorize(Money amount, 
                                                  const std::string& currency, 
                                                  const RiskEvaluation& risk) {
     AuthorizationResult res;
@@ -69,7 +69,7 @@ AuthorizationResult CreditCardPayment::authorize(double amount,
         return res;
     }
 
-    if (amount <= 0.0) {
+    if (amount.cents() <= 0) {
         res.success = false;
         res.responseCode = "13"; // Invalid amount
         res.message = "Transaction amount must be positive";
@@ -94,7 +94,7 @@ AuthorizationResult CreditCardPayment::authorize(double amount,
     }
 
     // Interchange fee calculation (e.g., 1.5% + $0.10)
-    res.fee = (amount * 0.015) + 0.10;
+    res.fee = amount.basisPoints(150) + Money::fromCents(10);
     res.success = true;
     res.responseCode = "00";
 
@@ -108,7 +108,7 @@ AuthorizationResult CreditCardPayment::authorize(double amount,
     return res;
 }
 
-CaptureResult CreditCardPayment::capture(const std::string& authCode, double amount) {
+CaptureResult CreditCardPayment::capture(const std::string& authCode, Money amount) {
     CaptureResult res;
     (void)amount;
     if (authCode.empty()) {
@@ -125,7 +125,7 @@ CaptureResult CreditCardPayment::capture(const std::string& authCode, double amo
     return res;
 }
 
-RefundResult CreditCardPayment::refund(const std::string& transactionId, double amount, const std::string& reason) {
+RefundResult CreditCardPayment::refund(const std::string& transactionId, Money amount, const std::string& reason) {
     RefundResult res;
     (void)reason;
     res.success = true;

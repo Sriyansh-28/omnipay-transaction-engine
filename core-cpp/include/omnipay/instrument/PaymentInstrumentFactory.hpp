@@ -35,8 +35,8 @@ public:
         int expiryYear,
         const std::string& pinBlockToken,
         DebitAccountType accountType = DebitAccountType::CHECKING,
-        double availableBalance = 5000.0,
-        double dailyLimit = 2500.0);
+        Money availableBalance = Money::fromCents(500000),
+        Money dailyLimit = Money::fromCents(250000));
 
     static std::unique_ptr<IPaymentInstrument> createNFCToken(
         const std::string& devicePAN,

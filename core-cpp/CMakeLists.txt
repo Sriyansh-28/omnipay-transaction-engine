@@ -13,6 +13,7 @@ endif()
 
 # Core static library
 set(CORE_SOURCES
+    src/money.cpp
     src/instrument/IPaymentInstrument.cpp
     src/instrument/CreditCardPayment.cpp
     src/instrument/DebitCardPayment.cpp

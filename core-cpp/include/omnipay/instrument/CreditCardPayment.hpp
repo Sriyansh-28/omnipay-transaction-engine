@@ -23,11 +23,11 @@ public:
     std::string getMaskedIdentifier() const override;
     std::string getBrand() const override;
     bool validate() const override;
-    AuthorizationResult authorize(double amount, 
+    AuthorizationResult authorize(Money amount, 
                                   const std::string& currency, 
                                   const RiskEvaluation& risk) override;
-    CaptureResult capture(const std::string& authCode, double amount) override;
-    RefundResult refund(const std::string& transactionId, double amount, const std::string& reason) override;
+    CaptureResult capture(const std::string& authCode, Money amount) override;
+    RefundResult refund(const std::string& transactionId, Money amount, const std::string& reason) override;
 
     std::unique_ptr<IPaymentInstrument> clone() const override;
 

@@ -54,7 +54,7 @@ std::vector<std::pair<TransactionContext, std::shared_ptr<IPaymentInstrument>>> 
     dataset.reserve(count);
 
     std::mt19937_64 rng(1337);
-    std::uniform_real_distribution<double> amountDist(5.0, 850.0);
+    std::uniform_int_distribution<int64_t> amountCentsDist(500, 85000);
     std::uniform_int_distribution<int> typeDist(0, 3);
     std::uniform_int_distribution<int> accDist(1000, 9999);
     std::uniform_real_distribution<double> latDist(37.0, 38.0);
@@ -66,7 +66,7 @@ std::vector<std::pair<TransactionContext, std::shared_ptr<IPaymentInstrument>>> 
         ctx.accountId = "ACC-" + std::to_string(accDist(rng));
         ctx.merchantId = "MERCH-ONLINE-001";
         ctx.terminalId = "TERM-MOBILE-99";
-        ctx.amount = std::round(amountDist(rng) * 100.0) / 100.0;
+        ctx.amount = Money::fromCents(amountCentsDist(rng));
         ctx.currency = "USD";
         ctx.location = {latDist(rng), lonDist(rng), "US", "San Francisco"};
         ctx.timestamp = std::chrono::system_clock::now();
@@ -85,7 +85,7 @@ std::vector<std::pair<TransactionContext, std::shared_ptr<IPaymentInstrument>>> 
                 ctx.instrumentType = InstrumentType::DEBIT_CARD;
                 inst = PaymentInstrumentFactory::createDebitCard(
                     "4111111111111111", "Mock Cardholder", 12, 2028, "PIN_ENC_OK",
-                    DebitAccountType::CHECKING, 10000.0, 5000.0);
+                    DebitAccountType::CHECKING, Money::fromCents(1000000), Money::fromCents(500000));
                 break;
             }
             case 2: { // NFC Token
