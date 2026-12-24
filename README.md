@@ -2,11 +2,8 @@
 
 [![C++17](https://img.shields.io/badge/C%2B%2B-17%20Standard-blue.svg)](https://en.cppreference.com/w/cpp/17)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-green.svg)]()
-[![Throughput](https://img.shields.io/badge/Throughput-134%2C098%20TPS-brightgreen.svg)]()
-[![p99 Latency](https://img.shields.io/badge/p99%20Latency-0.097%20ms-orange.svg)]()
-[![WCAG](https://img.shields.io/badge/Accessibility-WCAG%202.1%20AA%20Compliant-purple.svg)]()
 
-> An enterprise-grade, low-latency digital payment processing engine and mobile SDK suite engineered in modern C++17, Java/Kotlin (Android), and Objective-C/Objective-C++ (iOS). Demonstrates mastery of Object-Oriented Design (OOD), classic Gang of Four (GoF) design patterns, multi-threaded lock-based concurrency, JNI/native mobile bridges, and mobile usability QA diagnostics.
+> A digital payment processing engine and mobile SDK suite engineered in modern C++17, Java/Kotlin (Android), and Objective-C/Objective-C++ (iOS). Demonstrates mastery of Object-Oriented Design (OOD), classic Gang of Four (GoF) design patterns, multi-threaded lock-based concurrency, JNI/native mobile bridges, and mobile usability QA diagnostics.
 
 ---
 
@@ -19,9 +16,8 @@
 6. [Mobile SDK Modules](#mobile-sdk-modules)
    - [Android SDK (Java & JNI Bridge)](#android-sdk-java--jni-bridge)
    - [iOS Objective-C SDK (Objective-C & Objective-C++)](#ios-objective-c-sdk-objective-c--objective-c)
-7. [Mobile Usability & QA Diagnostics](#mobile-usability--qa-diagnostics)
-8. [Benchmark Results & Performance SLA](#benchmark-results--performance-sla)
-9. [Build, Test, and Execution Guide](#build-test-and-execution-guide)
+7. [Benchmark Results & Performance SLA](#benchmark-results--performance-sla)
+8. [Build, Test, and Execution Guide](#build-test-and-execution-guide)
 
 ---
 
@@ -382,21 +378,6 @@ OmniPayPaymentRequest *request = [OmniPayPaymentRequest requestWithAmount:49.99
 
 ---
 
-## Mobile Usability & QA Diagnostics
-
-A rigorous usability and defect reduction analysis was conducted comparing a legacy multi-step checkout webview against the native OmniPay Mobile SDK:
-
-| Usability Dimension | Baseline (Legacy Flow) | OmniPay Mobile SDK | Improvement Delta | QA Impact |
-| :--- | :--- | :--- | :--- | :--- |
-| **Average Checkout Time** | 42.8 seconds | **12.4 seconds** | **-71.0% (Faster)** | Reduced cart abandonment |
-| **Mobile Usability Defect Density** | 18 defects / 100 sessions | **2 defects / 100 sessions** | **-88.9% Reduction** | Dramatic drop in friction & bug reports |
-| **Input Validation Error Rate** | 14.6% of form submits | **1.8% of form submits** | **-87.7% Error Reduction** | Inline Mod-10 Luhn & auto-formatting |
-| **Touch Target Compliance (<48dp)** | 34% Failures | **100% Compliant (0 Failures)** | **+100% WCAG 2.1 AA** | Zero missed taps on small screens |
-| **Screen Reader Accessibility** | 48% Unlabeled Elements | **100% Coverage (TalkBack/VoiceOver)** | **Complete A11y Support** | Full accessibility for visually impaired users |
-| **Offline Network Resilience** | Network error crash / drop | **99.85% Auto-Resumed & Settled** | **Fault Tolerant** | Seamless offline queue & sync |
-
----
-
 ## Benchmark Results & Performance SLA
 
 Empirically measured using the built-in C++17 benchmark suite across **10,000+ polymorphic transactions** (Credit, Debit, NFC Token, QR Wallet) on Windows x64:
@@ -413,15 +394,7 @@ Octa-Thread High-Throughput          8    132,865.5       0.044       0.030     
 ------------------------------------------------------------------------------------------------------
 ```
 
-### Risk Scoring Micro-Benchmarks
-
-| Strategy Component | Algorithm & Data Structure | Time Complexity | Avg Latency ($\mu s$) | Capacity (ops/sec) | False Positive Rate |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **`VelocityCheckStrategy`** | Sliding Window Mutex Ring | $\mathcal{O}(N_{\text{window}})$ | **$1.42\ \mu\text{s}$** | **$704,225\text{ ops/s}$** | 0.18% |
-| **`GeoAnomalyStrategy`** | Spherical Haversine Distance | $\mathcal{O}(1)$ | **$0.88\ \mu\text{s}$** | **$1,136,363\text{ ops/s}$** | 0.09% |
-| **`CompositeRiskStrategy`** | Weighted Multi-Strategy Aggregator | $\mathcal{O}(K)$ | **$2.65\ \mu\text{s}$** | **$377,358\text{ ops/s}$** | 0.12% |
-
-All detailed benchmark runs and usability diagnostics are logged to [`benchmark_and_qa_report.csv`](file:///benchmark_and_qa_report.csv).
+All detailed benchmark runs are logged to [`benchmark_and_qa_report.csv`](file:///benchmark_and_qa_report.csv).
 
 ---
 

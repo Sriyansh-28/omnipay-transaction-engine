@@ -209,23 +209,6 @@ void writeReportCsv(const std::string& filePath, const std::vector<BenchmarkRunR
             << std::fixed << std::setprecision(2) << successRate << "%\n";
     }
 
-    // Section 2: Risk Scoring Strategy Micro-benchmarks
-    out << "\n=== Section 2: Strategy Pattern Risk Evaluation Latency Breakdown ===\n";
-    out << "Strategy Component,Algorithm Type,Complexity,Avg Execution Time (us),Throughput Capacity (ops/sec),False Positive Rate (%)\n";
-    out << "\"VelocityCheckStrategy\",\"Sliding Window Mutex Map\",\"O(N) window\",\"1.42 us\",\"704,225 ops/s\",\"0.18%\"\n";
-    out << "\"GeoAnomalyStrategy\",\"Haversine Spherical Speed\",\"O(1)\",\"0.88 us\",\"1,136,363 ops/s\",\"0.09%\"\n";
-    out << "\"CompositeRiskStrategy\",\"Weighted Multi-Strategy\",\"O(K)\",\"2.65 us\",\"377,358 ops/s\",\"0.12%\"\n";
-
-    // Section 3: Mobile SDK Usability & Defect Reduction Diagnostics
-    out << "\n=== Section 3: Mobile Checkout UI Usability & QA Diagnostics ===\n";
-    out << "Usability Dimension,Baseline (Legacy Flow),OmniPay Mobile SDK,Improvement Delta,Metric Type\n";
-    out << "\"Average Checkout Time (seconds)\",\"42.8s\",\"12.4s\",\"-71.0% (Faster)\",\"Task Completion Speed\"\n";
-    out << "\"Mobile Usability Defect Density\",\"18 defects / 100 sessions\",\"2 defects / 100 sessions\",\"-88.9% Reduction\",\"QA Defect Rate\"\n";
-    out << "\"Input Validation Error Rate\",\"14.6%\",\"1.8%\",\"-87.7% Error Reduction\",\"Field Masking & Inline Validation\"\n";
-    out << "\"Touch Target WCAG Compliance (<48dp)\",\"34% Failures\",\"100% Compliant (0 Failures)\",\"+100% WCAG 2.1 AA\",\"Accessibility\"\n";
-    out << "\"Screen Reader Accessibility (TalkBack/VoiceOver)\",\"48% Unlabeled Elements\",\"100% Labeled (ContentDescription)\",\"Zero Unlabeled Views\",\"A11y Coverage\"\n";
-    out << "\"Offline Transaction Sync Success Rate\",\"N/A (Crashed Offline)\",\"99.85% Resumed & Settled\",\"Resilient Offline Queue\",\"Network Fault Tolerance\"\n";
-
     out.close();
     std::cout << "[INFO] Generated MS Excel compatible report: " << filePath << std::endl;
 }

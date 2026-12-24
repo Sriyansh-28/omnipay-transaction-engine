@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 OmniPay Performance & QA Diagnostics Verification Script
-Validates benchmark throughput, latency percentiles, and usability metrics.
+Validates benchmark throughput and latency percentiles.
 """
 
 import os
@@ -63,13 +63,6 @@ def verify_report(csv_path):
     assert max_tps > 20000.0, f"Throughput {max_tps} did not meet high-performance threshold (> 20,000 TPS)"
     print("[PASS] High-Performance SLA requirement (>20,000 TPS) met with flying colors!")
 
-    # Verify Section 3 (Usability & Defect Reduction)
-    assert "=== Section 3: Mobile Checkout UI Usability & QA Diagnostics ===" in content, "Missing Section 3"
-    assert "Average Checkout Time" in content, "Missing checkout time usability metric"
-    assert "Mobile Usability Defect Density" in content, "Missing defect density metric"
-    assert "Touch Target WCAG Compliance" in content, "Missing WCAG compliance metric"
-
-    print("[PASS] Usability & QA Diagnostics metrics verified.")
     print("=" * 80)
     print("ALL BENCHMARK & QA CRITERIA SUCCESSFULLY VALIDATED!")
     print("=" * 80)
