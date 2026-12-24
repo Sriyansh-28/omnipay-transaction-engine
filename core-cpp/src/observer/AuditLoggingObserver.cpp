@@ -1,5 +1,7 @@
 #include "omnipay/observer/AuditLoggingObserver.hpp"
 #include "omnipay/instrument/IPaymentInstrument.hpp"
+#include <algorithm>
+#include <ctime>
 #include <iomanip>
 #include <sstream>
 #include <thread>

@@ -19,6 +19,14 @@
 
 namespace omnipay {
 
+// Outside the class for the same reason as VelocityWindowConfig.
+struct TransactionEngineConfig {
+    size_t workerThreads{0}; // 0 = hardware concurrency
+    size_t queueCapacity{100000};
+    bool enableDefaultObservers{true};
+    bool enableDefaultRiskPipeline{true};
+};
+
 /**
  * @brief Enterprise Payment Processing Engine.
  * Orchestrates Object-Oriented Design Patterns:
@@ -29,12 +37,7 @@ namespace omnipay {
  */
 class TransactionEngine {
 public:
-    struct EngineConfig {
-        size_t workerThreads{0}; // 0 = hardware concurrency
-        size_t queueCapacity{100000};
-        bool enableDefaultObservers{true};
-        bool enableDefaultRiskPipeline{true};
-    };
+    using EngineConfig = TransactionEngineConfig;
 
     explicit TransactionEngine(EngineConfig config = EngineConfig{});
     ~TransactionEngine();

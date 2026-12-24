@@ -7,6 +7,8 @@
 #include <functional>
 #include <memory>
 #include <atomic>
+#include <stdexcept>
+#include <type_traits>
 
 namespace omnipay {
 

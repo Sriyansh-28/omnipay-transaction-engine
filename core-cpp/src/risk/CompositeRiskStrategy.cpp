@@ -1,5 +1,5 @@
 #include "omnipay/risk/CompositeRiskStrategy.hpp"
-#include <numeric>
+#include <algorithm>
 #include <chrono>
 
 namespace omnipay {
