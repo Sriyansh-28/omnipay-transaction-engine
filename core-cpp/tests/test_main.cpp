@@ -274,6 +274,31 @@ void testRiskScoringStrategies() {
     std::cout << "[PASS] Strategy Pattern & Risk Engines verified." << std::endl;
 }
 
+void testDebitCardCannotBeOverspent() {
+    std::cout << ">>> Running Unit Test: Many payments from one debit card at once..." << std::endl;
+
+    // Money for 20,000 payments, but twice as many are sent, spread over four workers
+    TransactionEngineConfig config;
+    config.workerThreads = 4;
+    config.enableDefaultObservers = false;
+    config.enableDefaultRiskPipeline = false; // It would stop this many payments from one account
+    TransactionEngine engine(config);
+    const auto card = std::make_shared<DebitCardPayment>("4111111111111111", "John Smith", 8, 2029, "PIN_TOKEN_999",
+                                                         DebitAccountType::CHECKING, usd("200.00"), usd("500.00"));
+    TransactionContext ctx;
+    ctx.amount = usd("0.01");
+    const std::vector<std::pair<TransactionContext, std::shared_ptr<IPaymentInstrument>>> batch(40000, {ctx, card});
+
+    int approved = 0;
+    for (const auto& result : engine.processBatch(batch)) {
+        if (result.status == TransactionStatus::AUTHORIZED) ++approved;
+    }
+    TEST_ASSERT(approved == 20000, "Must approve 20000 payments, not " + std::to_string(approved));
+    TEST_ASSERT(card->getAvailableBalance() == Money(), "The balance must be used up exactly");
+
+    std::cout << "[PASS] Debit card balance under load verified." << std::endl;
+}
+
 void testObserverPattern() {
     std::cout << ">>> Running Unit Test: Observer Pattern (Audit, Latency, Alert Dispatch)..." << std::endl;
 
@@ -383,6 +408,7 @@ int main() {
     testMoneyInPayments();
     testPaymentInstrumentsAndFactory();
     testRiskScoringStrategies();
+    testDebitCardCannotBeOverspent();
     testObserverPattern();
     testLatencyPercentilesFollowRecentTraffic();
     testConcurrencyAndProcessorPool();

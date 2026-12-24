@@ -19,8 +19,13 @@ DebitCardPayment::DebitCardPayment(std::string cardNumber,
       expiryYear_(expiryYear),
       pinBlockToken_(std::move(pinBlockToken)),
       accountType_(accountType),
-      availableBalance_(availableBalance),
-      dailyLimit_(dailyLimit) {}
+      dailyLimit_(dailyLimit),
+      availableBalance_(availableBalance) {}
+
+Money DebitCardPayment::getAvailableBalance() const {
+    std::lock_guard<std::mutex> lock(balanceMutex_);
+    return availableBalance_;
+}
 
 std::string DebitCardPayment::getBrand() const {
     if (cardNumber_.empty()) return "DEBIT";
@@ -78,6 +83,9 @@ AuthorizationResult DebitCardPayment::authorize(Money amount,
         return res;
     }
 
+    // Looking at the balance and taking the money must be one step. Otherwise two payments at
+    // the same time could both see enough money.
+    std::lock_guard<std::mutex> lock(balanceMutex_);
     if (amount > availableBalance_) {
         res.success = false;
         res.responseCode = "51"; // Insufficient funds
@@ -121,7 +129,10 @@ CaptureResult DebitCardPayment::capture(const std::string& authCode, Money amoun
 RefundResult DebitCardPayment::refund(const std::string& transactionId, Money amount, const std::string& reason) {
     RefundResult res;
     (void)reason;
-    availableBalance_ += amount;
+    {
+        std::lock_guard<std::mutex> lock(balanceMutex_);
+        availableBalance_ += amount;
+    }
     res.success = true;
     res.amountRefunded = amount;
     res.refundId = "REF-DB-" + transactionId;
@@ -131,7 +142,8 @@ RefundResult DebitCardPayment::refund(const std::string& transactionId, Money am
 }
 
 std::unique_ptr<IPaymentInstrument> DebitCardPayment::clone() const {
-    return std::make_unique<DebitCardPayment>(*this);
+    return std::make_unique<DebitCardPayment>(cardNumber_, cardholderName_, expiryMonth_, expiryYear_, pinBlockToken_,
+                                              accountType_, getAvailableBalance(), dailyLimit_);
 }
 
 } // namespace omnipay

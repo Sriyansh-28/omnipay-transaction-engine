@@ -1,6 +1,7 @@
 #pragma once
 
 #include "omnipay/instrument/IPaymentInstrument.hpp"
+#include <mutex>
 #include <string>
 
 namespace omnipay {
@@ -42,7 +43,7 @@ public:
     std::unique_ptr<IPaymentInstrument> clone() const override;
 
     DebitAccountType getAccountType() const { return accountType_; }
-    Money getAvailableBalance() const { return availableBalance_; }
+    Money getAvailableBalance() const;
     Money getDailyLimit() const { return dailyLimit_; }
 
 private:
@@ -52,8 +53,10 @@ private:
     int expiryYear_{0};
     std::string pinBlockToken_;
     DebitAccountType accountType_{DebitAccountType::CHECKING};
-    Money availableBalance_;
     Money dailyLimit_;
+
+    mutable std::mutex balanceMutex_; // Guards availableBalance_
+    Money availableBalance_;
 };
 
 } // namespace omnipay
