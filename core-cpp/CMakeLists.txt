@@ -36,6 +36,9 @@ target_include_directories(omnipay_core PUBLIC include)
 add_executable(omnipay_tests tests/test_main.cpp)
 target_link_libraries(omnipay_tests PRIVATE omnipay_core)
 
+enable_testing()
+add_test(NAME unit_tests COMMAND omnipay_tests)
+
 # Benchmark binary
 add_executable(omnipay_benchmarks benchmarks/benchmark_suite.cpp)
 target_link_libraries(omnipay_benchmarks PRIVATE omnipay_core)
